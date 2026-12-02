@@ -6,8 +6,7 @@
 /__pycache__/
 /meters.db-shm
 /meters.db-wal
-/batfiles/
-*.bat
+*batfiles/
 /.amplify
 .antigravity
 .env
@@ -20,3 +19,7 @@
 *versioning_apmode
 *logs/
 *meter_config/
+*dist/
+*build/
+start.bat
+stop.bat

@@ -18,8 +18,8 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
-from core.config import SESSION_SECRET, TEMPLATES_DIR, STATIC_DIR
-from core.database import init_db
+from core.config import SESSION_SECRET, TEMPLATES_DIR, STATIC_DIR, IS_PRODUCTION, SESSION_COOKIE_HTTPS
+from core.database import init_db, get_db_connection
 from core.udp_server import udp_server
 
 from api.auth import require_login_page, template_context
@@ -45,9 +45,21 @@ async def lifespan(app: FastAPI):
     t.start()
     yield
 
-app = FastAPI(title="EMS Fuso", version="1.0.0", lifespan=lifespan)
+app = FastAPI(
+    title="EMS Fuso",
+    version="1.0.0",
+    lifespan=lifespan,
+    docs_url=None if IS_PRODUCTION else "/docs",
+    redoc_url=None if IS_PRODUCTION else "/redoc",
+    openapi_url=None if IS_PRODUCTION else "/openapi.json",
+)
 
-app.add_middleware(SessionMiddleware, secret_key=SESSION_SECRET)
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=SESSION_SECRET,
+    same_site="lax",
+    https_only=SESSION_COOKIE_HTTPS,
+)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 templates = Jinja2Templates(directory=TEMPLATES_DIR)
@@ -66,6 +78,16 @@ app.include_router(metrics.router)
 # ── Top-level routes ───────────────────────────────────────────────────────────
 
 from fastapi.responses import RedirectResponse
+
+@app.get("/health", include_in_schema=False)
+def health_check():
+    conn = get_db_connection()
+    try:
+        conn.execute("SELECT 1").fetchone()
+    finally:
+        conn.close()
+    return {"status": "ok"}
+
 
 @app.get("/plants", include_in_schema=False)
 def redirect_plants_to_admin():
@@ -156,7 +178,12 @@ async def scheduled_daily_rollup():
 
 # ── Startup ────────────────────────────────────────────────────────────────────
 if __name__ == "__main__":
+    import sys
     import uvicorn
-    from config import APP_PORT
-    dev_reload = os.environ.get("DEV_RELOAD", "false").lower() == "true"
-    uvicorn.run("main:app", host="0.0.0.0", port=APP_PORT, reload=dev_reload)
+    from core.config import APP_PORT
+
+    if getattr(sys, "frozen", False):
+        uvicorn.run(app, host="0.0.0.0", port=APP_PORT, reload=False)
+    else:
+        dev_reload = os.environ.get("DEV_RELOAD", "false").lower() == "true"
+        uvicorn.run("main:app", host="0.0.0.0", port=APP_PORT, reload=dev_reload)

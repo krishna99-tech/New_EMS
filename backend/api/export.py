@@ -7,7 +7,6 @@ Route:
   GET /export_group_pdf
 """
 
-import csv
 import io
 from datetime import datetime, timedelta
 from tempfile import NamedTemporaryFile
@@ -15,8 +14,11 @@ from tempfile import NamedTemporaryFile
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 from fpdf import FPDF
+from openpyxl import Workbook
+from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl.utils import get_column_letter
 
-from core.database import get_db_connection
+from core.database import get_db_connection, get_dict_cursor
 from core.helpers import (
     fetch_avg_value_in_window,
     fetch_latest_value_at_or_before,
@@ -28,6 +30,33 @@ from core.helpers import (
 from services.analytics_service import get_raw_meter_data
 
 router = APIRouter()
+
+
+def _add_excel_sheet(wb: Workbook, title: str, headers: list, rows: list):
+    """Add a styled worksheet with bold headers, frozen top row, and auto-fitted column widths."""
+    ws = wb.create_sheet(title=title[:31])
+
+    header_font = Font(bold=True, color="FFFFFF")
+    header_fill = PatternFill(start_color="1E3A5F", end_color="1E3A5F", fill_type="solid")
+    header_align = Alignment(horizontal="center", vertical="center")
+
+    ws.append(headers)
+    for col_idx in range(1, len(headers) + 1):
+        cell = ws.cell(row=1, column=col_idx)
+        cell.font = header_font
+        cell.fill = header_fill
+        cell.alignment = header_align
+
+    for row in rows:
+        ws.append(list(row))
+
+    ws.freeze_panes = "A2"
+    for col_idx, header in enumerate(headers, start=1):
+        max_len = len(str(header))
+        for row in rows:
+            if col_idx - 1 < len(row) and row[col_idx - 1] is not None:
+                max_len = max(max_len, len(str(row[col_idx - 1])))
+        ws.column_dimensions[get_column_letter(col_idx)].width = min(max_len + 4, 42)
 
 
 @router.get("/export_csv")
@@ -57,8 +86,8 @@ def export_csv(
     conn = get_db_connection()
     cur  = get_dict_cursor(conn)
 
-    output = io.StringIO()
-    writer = csv.writer(output)
+    wb = Workbook()
+    wb.remove(wb.active)
 
     # ── Shared helpers ─────────────────────────────────────────────────────────
 
@@ -122,18 +151,14 @@ def export_csv(
             if meta.get("type", "submeter") == "submeter"
         ]
 
-        if shift_analysis_enabled:
-            windows = get_windows_for_export()
-            writer.writerow(["Plant", "Meter_ID", "Meter_Name", "Shift_Filter", "From_DT", "To_DT", "Consumption_KWH"])
-        else:
-            writer.writerow(["Plant", "Meter_ID", "Meter_Name", "From_DT", "To_DT", "Start_KWH", "End_KWH", "Consumption_KWH"])
-
+        windows = get_windows_for_export() if shift_analysis_enabled else []
+        submeter_rows = []
         grand_total = 0.0
         for meter_id, meter_name in submeters:
             if shift_analysis_enabled:
                 consumption  = get_submeter_consumption_for_windows(meter_id, windows)
                 grand_total += consumption
-                writer.writerow([
+                submeter_rows.append([
                     plant, meter_id, meter_name, selected_shift,
                     from_dt.strftime("%Y-%m-%d %H:%M:%S"), to_dt.strftime("%Y-%m-%d %H:%M:%S"),
                     consumption,
@@ -146,7 +171,7 @@ def export_csv(
                 consumption = round(max(0.0, end_kwh - start_kwh), 2) if start_kwh is not None and end_kwh is not None else None
                 if consumption is not None:
                     grand_total += consumption
-                writer.writerow([
+                submeter_rows.append([
                     plant, meter_id, meter_name,
                     from_dt.strftime("%Y-%m-%d %H:%M:%S"), to_dt.strftime("%Y-%m-%d %H:%M:%S"),
                     round(start_kwh, 2) if start_kwh is not None else "",
@@ -154,16 +179,31 @@ def export_csv(
                     consumption if consumption is not None else "",
                 ])
 
-        writer.writerow([])
         if shift_analysis_enabled:
-            writer.writerow(["Plant", "Shift_Filter", "From_DT", "To_DT", "Total_Submeters_Consumption_KWH"])
-            writer.writerow([plant, selected_shift, from_dt.strftime("%Y-%m-%d %H:%M:%S"), to_dt.strftime("%Y-%m-%d %H:%M:%S"), round(grand_total, 2)])
+            _add_excel_sheet(
+                wb, "Summary",
+                ["Plant", "Shift_Filter", "From_DT", "To_DT", "Total_Submeters_Consumption_KWH"],
+                [[plant, selected_shift, from_dt.strftime("%Y-%m-%d %H:%M:%S"), to_dt.strftime("%Y-%m-%d %H:%M:%S"), round(grand_total, 2)]],
+            )
+            _add_excel_sheet(
+                wb, "Submeters",
+                ["Plant", "Meter_ID", "Meter_Name", "Shift_Filter", "From_DT", "To_DT", "Consumption_KWH"],
+                submeter_rows,
+            )
         else:
-            writer.writerow(["Plant", "From_DT", "To_DT", "Total_Submeters_Consumption_KWH"])
-            writer.writerow([plant, from_dt.strftime("%Y-%m-%d %H:%M:%S"), to_dt.strftime("%Y-%m-%d %H:%M:%S"), round(grand_total, 2)])
+            _add_excel_sheet(
+                wb, "Summary",
+                ["Plant", "From_DT", "To_DT", "Total_Submeters_Consumption_KWH"],
+                [[plant, from_dt.strftime("%Y-%m-%d %H:%M:%S"), to_dt.strftime("%Y-%m-%d %H:%M:%S"), round(grand_total, 2)]],
+            )
+            _add_excel_sheet(
+                wb, "Submeters",
+                ["Plant", "Meter_ID", "Meter_Name", "From_DT", "To_DT", "Start_KWH", "End_KWH", "Consumption_KWH"],
+                submeter_rows,
+            )
 
         mode_label = "shiftwise" if shift_analysis_enabled else "rangewise"
-        filename   = f"{plant}_all_submeters_total_kwh_{mode_label}_{from_dt.strftime('%Y%m%d_%H%M')}_to_{to_dt.strftime('%Y%m%d_%H%M')}.csv"
+        filename   = f"{plant}_all_submeters_total_kwh_{mode_label}_{from_dt.strftime('%Y%m%d_%H%M')}_to_{to_dt.strftime('%Y%m%d_%H%M')}.xlsx"
 
     # ── Branch: single meter ───────────────────────────────────────────────────
 
@@ -178,12 +218,10 @@ def export_csv(
         meter_type = meter_cfg.get("type", "submeter")
 
         if meter_type == "submeter":
+            meter_name = meter_cfg.get("name", f"Meter {meter_id}")
             if shift_analysis_enabled:
                 windows = get_windows_for_export()
-                writer.writerow([
-                    "Plant", "Meter_ID", "Meter_Name", "Shift_Name",
-                    "Window_Start", "Window_End", "Start_KWH", "End_KWH", "Consumption_KWH",
-                ])
+                shift_rows = []
                 total = 0.0
                 for window_start, window_end, shift_name in windows:
                     w_start_row, w_end_row = fetch_value_bounds_in_window(
@@ -195,79 +233,101 @@ def export_csv(
                     end_kwh     = float(w_end_row["val"])
                     consumption = round(max(0.0, end_kwh - start_kwh), 2)
                     total      += consumption
-                    writer.writerow([
-                        plant, meter_id, meter_cfg.get("name", f"Meter {meter_id}"), shift_name,
+                    shift_rows.append([
+                        plant, meter_id, meter_name, shift_name,
                         window_start.strftime("%Y-%m-%d %H:%M:%S"), window_end.strftime("%Y-%m-%d %H:%M:%S"),
                         round(start_kwh, 2), round(end_kwh, 2), consumption,
                     ])
-                writer.writerow([])
-                writer.writerow(["Plant", "Meter_ID", "Meter_Name", "Shift_Filter", "From_DT", "To_DT", "Total_Consumption_KWH"])
-                writer.writerow([
-                    plant, meter_id, meter_cfg.get("name", f"Meter {meter_id}"), selected_shift,
-                    from_dt.strftime("%Y-%m-%d %H:%M:%S"), to_dt.strftime("%Y-%m-%d %H:%M:%S"), round(total, 2),
-                ])
+                _add_excel_sheet(
+                    wb, "Summary",
+                    ["Plant", "Meter_ID", "Meter_Name", "Shift_Filter", "From_DT", "To_DT", "Total_Consumption_KWH"],
+                    [[
+                        plant, meter_id, meter_name, selected_shift,
+                        from_dt.strftime("%Y-%m-%d %H:%M:%S"), to_dt.strftime("%Y-%m-%d %H:%M:%S"), round(total, 2),
+                    ]],
+                )
+                _add_excel_sheet(
+                    wb, "Shift Wise",
+                    [
+                        "Plant", "Meter_ID", "Meter_Name", "Shift_Name",
+                        "Window_Start", "Window_End", "Start_KWH", "End_KWH", "Consumption_KWH",
+                    ],
+                    shift_rows,
+                )
             else:
                 start_row   = fetch_latest_value_at_or_before(cur, plant, meter_id, from_dt, "kwh")
                 end_row     = fetch_latest_value_at_or_before(cur, plant, meter_id, to_dt,   "kwh")
                 start_kwh   = float(start_row["val"]) if start_row and start_row["val"] is not None else None
                 end_kwh     = float(end_row["val"])   if end_row   and end_row["val"]   is not None else None
                 consumption = round(max(0.0, end_kwh - start_kwh), 2) if start_kwh is not None and end_kwh is not None else None
-                writer.writerow(["Plant", "Meter_ID", "Meter_Name", "From_DT", "To_DT", "Start_KWH", "End_KWH", "Consumption_KWH"])
-                writer.writerow([
-                    plant, meter_id, meter_cfg.get("name", f"Meter {meter_id}"),
-                    from_dt.strftime("%Y-%m-%d %H:%M:%S"), to_dt.strftime("%Y-%m-%d %H:%M:%S"),
-                    round(start_kwh, 2) if start_kwh is not None else "",
-                    round(end_kwh,   2) if end_kwh   is not None else "",
-                    consumption if consumption is not None else "",
-                ])
+                _add_excel_sheet(
+                    wb, "Summary",
+                    ["Plant", "Meter_ID", "Meter_Name", "From_DT", "To_DT", "Start_KWH", "End_KWH", "Consumption_KWH"],
+                    [[
+                        plant, meter_id, meter_name,
+                        from_dt.strftime("%Y-%m-%d %H:%M:%S"), to_dt.strftime("%Y-%m-%d %H:%M:%S"),
+                        round(start_kwh, 2) if start_kwh is not None else "",
+                        round(end_kwh,   2) if end_kwh   is not None else "",
+                        consumption if consumption is not None else "",
+                    ]],
+                )
 
             daily_rows = get_submeter_daily_rows(meter_id)
             if daily_rows:
-                writer.writerow([])
-                writer.writerow(["Production_Day", "Window_Start", "Window_End", "Start_KWH", "End_KWH", "Consumption_KWH"])
-                for drow in daily_rows:
-                    writer.writerow([
-                        drow["production_day"], drow["window_start"], drow["window_end"],
-                        drow["start_kwh"], drow["end_kwh"], drow["consumption_kwh"],
-                    ])
+                _add_excel_sheet(
+                    wb, "Production Day",
+                    ["Production_Day", "Window_Start", "Window_End", "Start_KWH", "End_KWH", "Consumption_KWH"],
+                    [
+                        [
+                            drow["production_day"], drow["window_start"], drow["window_end"],
+                            drow["start_kwh"], drow["end_kwh"], drow["consumption_kwh"],
+                        ]
+                        for drow in daily_rows
+                    ],
+                )
 
             filename = (
                 f"{plant}_submeter_{meter_id}_"
                 f"{'shiftwise' if shift_analysis_enabled else 'rangewise'}_"
-                f"{from_dt.strftime('%Y%m%d_%H%M')}_to_{to_dt.strftime('%Y%m%d_%H%M')}.csv"
+                f"{from_dt.strftime('%Y%m%d_%H%M')}_to_{to_dt.strftime('%Y%m%d_%H%M')}.xlsx"
             )
 
         else:  # incomer
             rows = get_raw_meter_data(
-                plant, 
-                meter_id, 
-                from_dt.strftime("%Y-%m-%d %H:%M:%S"), 
+                plant,
+                meter_id,
+                from_dt.strftime("%Y-%m-%d %H:%M:%S"),
                 to_dt.strftime("%Y-%m-%d %H:%M:%S")
             )
 
-            writer.writerow([
+            incomer_headers = [
                 "Timestamp", "Plant", "Meter_ID", "Meter_Name", "Meter_Type", "Status",
                 "KWH", "KW", "KVA", "PF", "Volt", "Curr", "Freq",
                 "Line_Voltage", "Line_To_Line_Voltage", "Avg_Voltage", "Voltage_Unbalance",
                 "Line_Current", "Current_L1", "Current_L2", "Current_L3", "Avg_Current",
                 "Neutral_Line_Current", "KW_L1", "KW_L2", "KW_L3", "KW_Total",
                 "KVA_L1", "KVA_L2", "KVA_L3", "KVA_Total", "KVA_Max_Demand",
-            ])
-            for row in rows:
-                writer.writerow([row[col] for col in row.keys()])
+            ]
+            _add_excel_sheet(
+                wb, "Incomer Data",
+                incomer_headers,
+                [[row[col] for col in row.keys()] for row in rows],
+            )
 
             filename = (
                 f"{plant}_incomer_{meter_id}_"
-                f"{from_dt.strftime('%Y%m%d_%H%M')}_to_{to_dt.strftime('%Y%m%d_%H%M')}.csv"
+                f"{from_dt.strftime('%Y%m%d_%H%M')}_to_{to_dt.strftime('%Y%m%d_%H%M')}.xlsx"
             )
 
     conn.close()
-    csv_data = output.getvalue()
+    output = io.BytesIO()
+    wb.save(output)
+    xlsx_data = output.getvalue()
     output.close()
 
     return Response(
-        content=csv_data,
-        media_type="text/csv",
+        content=xlsx_data,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 
