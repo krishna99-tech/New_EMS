@@ -1,72 +1,107 @@
-# EMS Fuso Energy Meter Dashboard
+# EMS Fuso — Energy Monitoring System
 
-A Flask-based energy metering dashboard and analytics service for multiple plant meters.
+A FastAPI-based Energy Monitoring System (EMS) for tracking live telemetry, shift-wise consumption, and custom meter groups across multiple manufacturing plants.
 
-The application receives UDP payloads from energy meters, stores meter readings in a local SQLite database, and exposes HTTP APIs for plant and meter metadata, latest values, energy summaries, streaming updates, and CSV exports.
+The application receives JSON telemetry packets over UDP from ESP32 Modbus gateways, stores readings in a local **SQLite (WAL mode)** database (`data/ems.db`), and serves a web dashboard, REST API, Server-Sent Events (SSE), and Prometheus metrics.
 
-## Key features
+---
 
-- UDP listener for meter payload ingestion on port `10011`
-- Flask web interface and API on port `10012`
-- SQLite persistence with automatic schema migration
-- Plant/meter metadata driven by `meter_map.json`
-- Latest meter retrieval and server-sent events streaming
-- Shift-based energy summaries and incomer parameter aggregation
-- CSV export for submeters, all submeters, and incomer detail
+## Key Features
 
-## Requirements
+- **UDP Telemetry Listener (`10011/udp`)**: Ingests live telemetry and SD-card offline backlog sync packets via an in-memory queue and atomic SQLite transactions.
+- **FastAPI + Uvicorn (`10012/tcp`)**: Serves the plant dashboard, group dashboards, admin portal, REST APIs, SSE live streams, and WebSockets.
+- **SQLite Persistence (WAL Mode)**: Zero-install embedded database at `data/ems.db` with serialized in-process writes (`db_write_lock`), automatic schema/index initialization, daily `06:01` group rollups, WAL checkpointing, and 7-day online backups in `backup/`.
+- **Backend-Routed Plant Dashboards**: Dedicated URLs per plant (`/dashboard/{plant_name}`).
+- **Shift & Historical Analytics**: Shift A/B/C analysis (`06:00–06:00` production day), custom date-time ranges, incomer power-quality charts, and CSV/PDF exports.
+- **Admin Portal**: Manage locations, plants, meter configurations, discovered ESP32 devices, custom meter groups (with priority indicators), users, and admin appearance themes.
 
-- Python 3.8+ (recommended)
-- Flask
+---
+
+## Project Structure
+
+```text
+EMS_Fuso/
+├── backend/
+│   ├── main.py              # FastAPI app, lifespan, scheduler, Uvicorn entry point
+│   ├── config.py            # Paths & environment configuration
+│   ├── database.py          # SQLite WAL connection, schema, checkpoint & online backup
+│   ├── helpers.py           # Meter lookups, shift windows, DB query helpers
+│   ├── udp_server.py        # Background UDP listener & worker queue
+│   ├── routers/             # FastAPI route handlers (auth, meters, analytics, admin, export, reports, metrics, overview, ws)
+│   ├── services/            # Business logic & SQLite data access
+│   ├── requirements.txt     # Python dependencies
+│   ├── .env                 # Environment configuration (optional)
+│   └── .env.example         # Example environment variables
+├── frontend/
+│   ├── templates/
+│   │   ├── layouts/         # base.html, app.html, admin.html
+│   │   ├── dashboard/       # index.html (plant), group.html (meter groups)
+│   │   ├── admin/           # index.html, users.html, theme_settings.html, reports.html
+│   │   ├── auth/            # login.html
+│   │   └── partials/        # filter_bar.html, icons.html, admin_modals.html, login_modal.html
+│   └── static/
+│       ├── css/             # Stylesheets
+│       ├── images/          # Vector SVG logos (logo.svg, logo-reflection.svg)
+│       └── js/              # admin.js, admin-shell.js, ems-shell.js, group-dashboard.js, plant-dashboard.js
+├── data/                    # SQLite database (ems.db) created at runtime
+├── backup/                  # Automated daily SQLite online backups (7-day rotation)
+├── logs/                    # Background stdout/stderr logs
+├── start.bat                # Start EMS Fuso in background on Windows
+└── stop.bat                 # Stop background EMS Fuso process
+```
+
+---
 
 ## Installation
 
-1. Create a Python virtual environment:
+1. Create and activate a Python virtual environment:
 
 ```powershell
 python -m venv .venv
-```
-
-2. Activate the environment:
-
-```powershell
 .\.venv\Scripts\Activate.ps1
 ```
 
-3. Install dependencies:
+2. Install dependencies:
 
 ```powershell
-pip install -r requirements.txt
+pip install -r backend\requirements.txt
 ```
 
-## Running the app
+3. (Optional) Copy `backend\.env.example` to `backend\.env` and set your environment variables (`ADMIN_USERNAME`, `ADMIN_PASSWORD`, `SESSION_SECRET`, `APP_PORT`, `UDP_PORT`, `SQLITE_DB_PATH`).
+
+---
+
+## Running the App
 
 From the repository root:
 
 ```powershell
-python app.py
+py backend\main.py
 ```
 
+Or run in the background on Windows:
+
+```powershell
+.\start.bat
+```
+
+> **Production note:** `backend/main.py` runs with `reload=False` and `workers=1` by default so the UDP listener (`10011/udp`) and SQLite `db_write_lock` stay in a single process. Set `DEV_RELOAD=true` only during local development.
+
 This starts:
+- **HTTP Web UI & API:** `http://0.0.0.0:10012`
+- **UDP Telemetry Listener:** `0.0.0.0:10011`
 
-- HTTP server on `http://0.0.0.0:10012`
-- UDP listener on `0.0.0.0:10011`
+---
 
-The Flask app uses `templates/index.html` for the UI and serves static assets from `static/`.
-
-## Configuration
-
-- `meter_map.json` defines plants, meters, names, and meter types (`incomer` or `submeter`).
-- `meters.db` is created automatically in the project root.
-
-## UDP payload format
+## UDP Payload Format
 
 The app expects JSON payloads over UDP with this structure:
 
 ```json
 {
-  "device": "PlantName",
+  "device": "20236",
   "timestamp": "YYYY-MM-DD HH:MM:SS",
+  "is_offline": false,
   "meters": [
     {
       "id": 1,
@@ -103,64 +138,34 @@ The app expects JSON payloads over UDP with this structure:
 ```
 
 - `incomer` meters store the full electrical parameter set.
-- `submeter` meters store only `kwh` and metadata.
-
-## HTTP API endpoints
-
-### `/`
-Returns the UI homepage from `templates/index.html`.
-
-### `/plants`
-Returns a JSON list of plants from `meter_map.json`.
-
-### `/meters?plant=<plant>`
-Returns metadata for meters in a plant.
-
-Example response:
-
-```json
-[
-  {"id": "1", "name": "Incomer", "type": "incomer"},
-  {"id": "2", "name": "Meter A", "type": "submeter"}
-]
-```
-
-### `/latest?plant=<plant>&meter=<meter|all>`
-Returns the latest stored meter row for a specific meter or all meters in a plant.
-
-### `/stream_latest?plant=<plant>&meter=<meter|all>`
-Returns server-sent events for the latest meter data.
-
-### `/energy_summary?plant=<plant>&meter=<meter>&from_dt=<iso>&to_dt=<iso>&mode=<shiftwise|totalshifts>&shift=<all|Shift A|Shift B|Shift C>`
-Returns energy summary data for a meter over the requested range.
-
-### `/incomer_shift_summary?plant=<plant>&meter=<meter>&from_dt=<iso>&to_dt=<iso>&shift=<all|Shift A|Shift B|Shift C>`
-Returns summarized incomer power-quality and energy series for incomer meters.
-
-### `/export_csv?plant=<plant>&meter=<meter|all>&from_dt=<iso>&to_dt=<iso>&shift_analysis=<true|false>&shift=<all|Shift A|Shift B|Shift C>`
-Returns a CSV download.
-
-- `meter=all` produces totals for all submeters.
-- `shift_analysis=true` applies shift-based consumption windows.
-
-## Shift logic
-
-- Shift A: `06:00-14:00`
-- Shift B: `14:00-22:00`
-- Shift C: `22:00-06:00`
-- Production day runs from `06:00` to next day `06:00`
-
-## Notes
-
-- The app automatically creates the SQLite database schema and adds missing columns if the schema evolves.
-- `incomer` meters are treated as the single incomer per plant.
-- `submeter` records are normalized to only retain `kwh` values.
-
-## Known considerations
-
-- The UDP listener uses port `10011` and must be reachable by the meter data source.
-- The Flask HTTP service listens on `0.0.0.0:10012`.
+- `submeter` meters store `kwh` and status/timestamp metadata.
 
 ---
 
-If you want, I can also add example `curl` commands for the API endpoints or help adjust `meter_map.json` for your specific plant layout.
+## Key HTTP Routes
+
+### Web Pages
+- `GET /` — Landing page (plant selector)
+- `GET /dashboard/{plant_name}` — Plant live monitoring & historical analysis dashboard
+- `GET /group_dashboards` — Custom meter group dashboards (login required)
+- `GET /admin` — Admin portal (locations, plants, meter groups, discovered devices)
+- `GET /login` — Admin login page
+
+### Data & Analytics APIs
+- `GET /api/plants` — List configured plants
+- `GET /api/meters?plant=<plant>` — List meters for a plant
+- `GET /api/latest?plant=<plant>&meter=<meter|all>` — Latest meter reading(s)
+- `GET /api/stream_latest?plant=<plant>&meter=<meter|all>` — Server-Sent Events (SSE) live stream
+- `GET /api/energy_summary` — Shift-wise or custom-range energy consumption summary
+- `GET /api/incomer_shift_summary` — Incomer power-quality & energy series
+- `GET /api/export_csv` — Download CSV report
+- `GET /metrics/groups` — Prometheus-formatted group metrics
+
+---
+
+## Shift Logic
+
+- **Shift A:** `06:00–14:00`
+- **Shift B:** `14:00–22:00`
+- **Shift C:** `22:00–06:00`
+- **Production Day:** `06:00` to next day `06:00` (daily group rollup and SQLite backup run automatically at `06:01`)

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 150" role="img" aria-label="FUSO - We Make Glass Interesting">
+  <!-- F -->
+  <path d="M16 38 H92 V50 H32 V58 H82 V70 H32 V88 H16 Z" fill="#111111"/>
+
+  <!-- U -->
+  <path d="M108 38 H124 V70 C124 75 128 77 135 77 H167 C174 77 178 75 178 70 V38 H194 V72 C194 83 185 89 170 89 H132 C117 89 108 83 108 72 Z" fill="#111111"/>
+
+  <!-- S (3-parallelogram FUSO mark) -->
+  <g fill="#E11D24">
+    <polygon points="242,18 306,18 272,46 208,46"/>
+    <polygon points="208,50 272,50 306,78 242,78"/>
+    <polygon points="242,82 306,82 272,110 208,110"/>
+  </g>
+
+  <!-- O -->
+  <path fill-rule="evenodd" d="M336 38 H390 C401 38 406 43 406 53 V74 C406 84 401 89 390 89 H336 C325 89 320 84 320 74 V53 C320 43 325 38 336 38 Z M340 49 C337 49 336 51 336 54 V73 C336 76 337 78 340 78 H386 C389 78 390 76 390 73 V54 C390 51 389 49 386 49 Z" fill="#111111"/>
+
+  <!-- Tagline -->
+  <text x="210" y="136" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="22" font-weight="600" letter-spacing="0.4" fill="#111111">WE MAKE GLASS INTERESTING</text>
+</svg>

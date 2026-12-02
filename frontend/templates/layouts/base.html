@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}EMS Dashboard{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', path='css/font.css') }}?v=3">
+    <link rel="stylesheet" href="{{ url_for('static', path='css/ems-core.css') }}?v=4">
+    <link rel="stylesheet" href="{{ url_for('static', path='css/style.css') }}?v=14">
+    {% block head_extra %}{% endblock %}
+</head>
+
+<body>
+    <script>
+        document.body.classList.add("light-mode");
+    </script>
+    <!-- Sleek Non-Blocking Top Progress Bar (YouTube/GitHub Style) -->
+    <div id="globalTopProgressBar" class="global-top-progress"></div>
+
+    {% block content %}
+    {% endblock %}
+
+    <script src="{{ url_for('static', path='js/vendor/echarts.min.js') }}"></script>
+    <script src="{{ url_for('static', path='js/vendor/html2canvas.min.js') }}"></script>
+    <script src="{{ url_for('static', path='js/ems-shell.js') }}?v=7"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

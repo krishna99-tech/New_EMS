@@ -62,6 +62,8 @@ bool wasNetworkConnected = false;
 // ================= TIMING VARIABLES =================
 unsigned long previousDataMillis = 0;
 const unsigned long dataInterval = 60000; // 60 seconds interval
+unsigned long previousHeartbeatMillis = 0;
+const unsigned long heartbeatInterval = 30000; // 30 seconds lightweight heartbeat
 
 // ================= METERS CONFIGURATION =================
 #define MIN_SLAVE_ID  1
@@ -342,6 +344,23 @@ void loop() {
     }
   }
   wasNetworkConnected = currentNetworkConnected;
+
+  // ---------------------------------------------------------
+  // TASK 1.5: Lightweight Heartbeat Every 30 Seconds
+  // ---------------------------------------------------------
+  if (currentNetworkConnected && (currentMillis - previousHeartbeatMillis >= heartbeatInterval || previousHeartbeatMillis == 0)) {
+    previousHeartbeatMillis = currentMillis;
+    StaticJsonDocument<256> hbDoc;
+    hbDoc["device"]    = PLANT_ID;
+    hbDoc["type"]      = "heartbeat";
+    hbDoc["timestamp"] = getTimestamp();
+    hbDoc.createNestedArray("meters");
+    char hbBuf[256];
+    size_t hbLen = serializeJson(hbDoc, hbBuf);
+    if (sendToDashboard(hbBuf, hbLen)) {
+      Serial.println("[UDP] Heartbeat sent.");
+    }
+  }
 
   // ---------------------------------------------------------
   // TASK 2: Scan Meters & Send / Log Every 60 Seconds

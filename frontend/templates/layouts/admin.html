@@ -1,0 +1,496 @@
+{% extends "layouts/base.html" %}
+
+{% block title %}Admin | EMS Dashboard{% endblock %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', path='css/admin.css') }}?v=19">
+<script>
+    (function() {
+        // Apply Admin Dark/Light Theme early
+        let savedTheme = "{{ user_settings.theme if user_settings else '' }}";
+        if (!savedTheme) {
+            savedTheme = localStorage.getItem("ems-admin-theme");
+        }
+        
+        if (savedTheme) {
+            document.documentElement.setAttribute("data-theme", savedTheme);
+            localStorage.setItem("ems-admin-theme", savedTheme); // Sync
+        } else {
+            const osDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+            document.documentElement.setAttribute("data-theme", osDark ? "dark" : "light");
+        }
+
+        // Apply Admin Color Theme early
+        let colorName = "{{ user_settings.color_preset if user_settings else '' }}";
+        if (!colorName) {
+            colorName = localStorage.getItem("ems_admin_color_theme") || "blue";
+        }
+
+        if (colorName === "custom") {
+            const primary = "{{ user_settings.custom_primary if user_settings else '' }}" || localStorage.getItem("ems_custom_primary") || "#4f46e5";
+            const sub = "{{ user_settings.custom_sub if user_settings else '' }}" || localStorage.getItem("ems_custom_sub") || "#6366f1";
+            document.documentElement.style.setProperty("--dj-header-bg", primary);
+            document.documentElement.style.setProperty("--dj-header-bg-sub", sub);
+            document.documentElement.style.setProperty("--dj-link", primary);
+            document.documentElement.setAttribute("data-color-theme", "custom");
+            
+            // Sync to localstorage
+            localStorage.setItem("ems_custom_primary", primary);
+            localStorage.setItem("ems_custom_sub", sub);
+        } else {
+            document.documentElement.setAttribute("data-color-theme", colorName);
+        }
+        localStorage.setItem("ems_admin_color_theme", colorName); // Sync
+    })();
+</script>
+{% block admin_head %}{% endblock %}
+{% endblock %}
+
+{% block content %}
+<!-- Global Top Progress Bar & Centered Spinner Loader -->
+<div id="globalAdminProgress"></div>
+<div id="globalAdminLoader">
+    <div class="admin-spinner"></div>
+    <div class="admin-loader-text" id="adminLoaderText">Loading...</div>
+</div>
+
+<div class="django-admin-container" style="display: flex; flex-direction: column; min-height: 100vh;">
+    <!-- Django Top Header -->
+    <div class="django-top-header" style="background: var(--dj-header-bg); color: var(--dj-header-text); display: flex; justify-content: space-between; align-items: center; padding: 10px 20px; flex-wrap: wrap; gap: 10px;">
+        <div style="display: flex; align-items: center; gap: 12px;">
+            <button id="sidebarToggleBtn" aria-label="Toggle Sidebar" onclick="toggleSidebar()" style="display: inline-flex; background: transparent; border: none; color: var(--dj-header-text); font-size: 1.4rem; cursor: pointer; padding: 0 4px; line-height: 1; align-items: center;" title="Toggle Sidebar (Expand/Collapse)">☰</button>
+            <img src="{{ url_for('static', path='images/logo.svg') }}" alt="FUSO Logo" class="admin-header-logo" style="height: 42px; background: rgba(255,255,255,0.92); padding: 3px 8px; border-radius: 6px;">
+            <h1 class="django-header-title" style="margin: 0; font-size: 1.15rem; font-weight: normal; color: var(--dj-header-text);">EMS administration</h1>
+        </div>
+        <div class="django-user-nav" style="display: flex; align-items: center; gap: 10px;">
+            <!-- Desktop user links -->
+            <div class="django-user-links desktop-only" style="font-size: 0.85rem; color: var(--dj-header-text); display: flex; align-items: center; gap: 6px;">
+                <strong>Welcome, Admin.</strong>
+                <span class="nav-sep">/</span>
+                <a href="/" style="color: var(--dj-header-text); text-decoration: none;">View site</a>
+                <span class="nav-sep">/</span>
+                <a href="#" onclick="event.preventDefault(); openChangePasswordModal();" style="color: var(--dj-header-text); text-decoration: none;">Change password</a>
+                <span class="nav-sep">/</span>
+                <button type="button" id="themeToggleBtn" onclick="toggleTheme()" style="background: transparent; border: none; color: var(--dj-header-text); cursor: pointer; font-size: 1rem; padding: 0 4px; display: inline-flex; align-items: center;" title="Toggle Theme">🌙</button>
+                <span class="nav-sep">/</span>
+                <a href="#" onclick="event.preventDefault(); handleLogout();" style="color: var(--dj-header-text); text-decoration: none;">Log out</a>
+            </div>
+
+            <!-- Mobile 3-Dots Menu -->
+            <div class="mobile-user-menu mobile-only" style="position: relative; display: none;">
+                <button id="userMenuBtn" aria-label="User Options Menu" onclick="event.stopPropagation(); document.getElementById('userMenuDropdown').classList.toggle('open')" style="background: transparent; border: none; color: var(--dj-header-text); font-size: 1.5rem; cursor: pointer; padding: 2px 8px; line-height: 1;">⋮</button>
+                <div id="userMenuDropdown" class="user-dropdown-menu" style="display: none; position: absolute; right: 0; top: 120%; background: var(--dj-bg); border: 1px solid var(--dj-border); box-shadow: 0 4px 12px rgba(0,0,0,0.2); border-radius: 4px; padding: 4px 0; z-index: 1000; min-width: 170px;">
+                    <div style="padding: 8px 12px; font-size: 0.8rem; font-weight: bold; border-bottom: 1px solid var(--dj-border); color: var(--dj-text);">Welcome, Admin</div>
+                    <a href="/" style="display: block; padding: 8px 12px; color: var(--dj-text); text-decoration: none; font-size: 0.85rem;">View site</a>
+                    <a href="#" onclick="event.preventDefault(); openChangePasswordModal();" style="display: block; padding: 8px 12px; color: var(--dj-text); text-decoration: none; font-size: 0.85rem;">Change password</a>
+                    <a href="#" onclick="toggleTheme()" id="mobileThemeToggleBtn" style="display: block; padding: 8px 12px; color: var(--dj-text); text-decoration: none; font-size: 0.85rem; border-top: 1px solid var(--dj-border);">🌙 Dark Mode</a>
+                    <a href="#" onclick="event.preventDefault(); handleLogout();" style="display: block; padding: 8px 12px; color: var(--dj-danger); text-decoration: none; font-size: 0.85rem; border-top: 1px solid var(--dj-border); font-weight: bold;">Log out</a>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div style="display: flex; flex: 1; background: var(--dj-bg);">
+        <!-- Left Sidebar: App List -->
+        <div class="django-admin-sidebar" style="width: 250px; border-right: 1px solid var(--dj-border); background: var(--dj-bg-sub);">
+            <div style="padding: 10px 16px; font-weight: bold; background: var(--dj-header-bg-sub); color: var(--dj-header-text);">Site Administration</div>
+            
+            <div class="django-app-module">
+                <div style="padding: 10px 16px; font-weight: bold; font-size: 0.85rem; text-transform: uppercase; color: var(--dj-text-sub); border-bottom: 1px solid var(--dj-border);">System Setup</div>
+
+                <ul style="list-style: none; margin: 0; padding: 0;">
+                    <li><a id="nav_locations" href="/admin#locations" class="django-nav-link" onclick="if(typeof switchModel !== 'undefined') switchModel('locations', 'Locations')">Locations</a></li>
+                    <li><a id="nav_plants" href="/admin#plants" class="django-nav-link {% if active_page == 'devices' %}active{% endif %}" onclick="if(typeof switchModel !== 'undefined') switchModel('plants', 'Plants')">Plants</a></li>
+                    <li><a id="nav_groups" href="/admin#groups" class="django-nav-link" onclick="if(typeof switchModel !== 'undefined') switchModel('groups', 'Meter Groups')">Meter Groups</a></li>
+                    <li><a id="nav_devices" href="/admin#devices" class="django-nav-link" onclick="if(typeof switchModel !== 'undefined') switchModel('devices', 'Discovered Devices')">Discovered Devices</a></li>
+                </ul>
+            </div>
+            
+            <div class="django-app-module">
+                <div style="padding: 10px 16px; font-weight: bold; font-size: 0.85rem; text-transform: uppercase; color: var(--dj-text-sub); border-bottom: 1px solid var(--dj-border); border-top: 1px solid var(--dj-border);">Reporting</div>
+                <ul style="list-style: none; margin: 0; padding: 0;">
+                    <li><a href="/group_dashboards" class="django-nav-link {% if active_page == 'group_dashboards' %}active{% endif %}">Group Dashboards</a></li>
+                </ul>
+            </div>
+            
+            <div class="django-app-module">
+                <div style="padding: 10px 16px; font-weight: bold; font-size: 0.85rem; text-transform: uppercase; color: var(--dj-text-sub); border-bottom: 1px solid var(--dj-border); border-top: 1px solid var(--dj-border);">System</div>
+                <ul style="list-style: none; margin: 0; padding: 0;">
+                    {% if role == 'admin' %}
+                    <li><a href="/admin/users" class="django-nav-link {% if active_page == 'users' %}active{% endif %}">User Management</a></li>
+                    {% endif %}
+                    <li><a href="/admin/theme_settings" class="django-nav-link {% if active_page == 'theme_settings' %}active{% endif %}">Appearance & Colors</a></li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Main Content Area -->
+        <div class="django-admin-main" style="flex: 1; padding: 20px; background: var(--dj-bg); color: var(--dj-text);">
+            {% block admin_content %}{% endblock %}
+        </div>
+    </div>
+</div>
+
+<!-- Change Password Modal -->
+<div id="changePasswordModal" class="modal-overlay" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 2000; display: none; justify-content: center; align-items: center;">
+    <div class="modal-content" style="background: var(--dj-bg); color: var(--dj-text); border: 1px solid var(--dj-border); border-radius: 4px; padding: 20px; width: 100%; max-width: 400px; box-shadow: 0 4px 20px rgba(0,0,0,0.25);">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--dj-border); padding-bottom: 10px; margin-bottom: 16px;">
+            <h3 style="margin: 0; color: var(--dj-header-bg);">Change Password</h3>
+            <button type="button" onclick="closeChangePasswordModal()" style="background: none; border: none; font-size: 1.5rem; color: var(--dj-text-sub); cursor: pointer;">&times;</button>
+        </div>
+        <form id="changePasswordForm">
+            <div style="margin-bottom: 12px;">
+                <label style="display: block; font-size: 0.85rem; margin-bottom: 4px; color: var(--dj-text-sub);">Current Password</label>
+                <input type="password" id="oldPasswordInput" required style="width: 100%; padding: 8px; border: 1px solid var(--dj-border); background: var(--dj-bg); color: var(--dj-text); border-radius: 4px; box-sizing: border-box;">
+            </div>
+            <div style="margin-bottom: 12px;">
+                <label style="display: block; font-size: 0.85rem; margin-bottom: 4px; color: var(--dj-text-sub);">New Password</label>
+                <input type="password" id="newPasswordInput" required minlength="4" style="width: 100%; padding: 8px; border: 1px solid var(--dj-border); background: var(--dj-bg); color: var(--dj-text); border-radius: 4px; box-sizing: border-box;">
+            </div>
+            <div style="margin-bottom: 16px;">
+                <label style="display: block; font-size: 0.85rem; margin-bottom: 4px; color: var(--dj-text-sub);">Confirm New Password</label>
+                <input type="password" id="confirmPasswordInput" required minlength="4" style="width: 100%; padding: 8px; border: 1px solid var(--dj-border); background: var(--dj-bg); color: var(--dj-text); border-radius: 4px; box-sizing: border-box;">
+            </div>
+            <div id="changePasswordError" style="display: none; color: var(--dj-danger); font-size: 0.85rem; margin-bottom: 12px;"></div>
+            <div id="changePasswordSuccess" style="display: none; color: var(--dj-success); font-size: 0.85rem; margin-bottom: 12px;">Password updated successfully!</div>
+            <div style="display: flex; justify-content: flex-end; gap: 8px;">
+                <button type="button" onclick="closeChangePasswordModal()" style="padding: 6px 12px; background: #999; color: white; border: none; border-radius: 4px; cursor: pointer;">Cancel</button>
+                <button type="submit" class="submit-btn">Update Password</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Django Administration Confirmation Modal Card -->
+<div id="customConfirmModal" class="modal-overlay" style="display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(3px); z-index: 9999; justify-content: center; align-items: center; padding: 20px;">
+    <div class="django-confirm-card" style="background: var(--dj-bg, #ffffff); color: var(--dj-text, #1e293b); border: 1px solid var(--dj-border, #cbd5e1); border-radius: 6px; width: 100%; max-width: 480px; box-shadow: 0 16px 40px rgba(0,0,0,0.25); overflow: hidden; animation: popCardIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);">
+        
+        <!-- Django Header Bar -->
+        <div style="background: var(--dj-header-bg, #417690); color: #ffffff; padding: 12px 18px; display: flex; justify-content: space-between; align-items: center;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <span id="confirmModalIcon" style="font-size: 1.15rem;">📁</span>
+                <h3 id="confirmModalTitle" style="margin: 0; font-size: 1.05rem; font-weight: 500; letter-spacing: 0.02em; color: #ffffff;">Are you sure?</h3>
+            </div>
+            <button type="button" onclick="closeCustomConfirmModal()" style="background: transparent; border: none; color: #ffffff; font-size: 1.4rem; cursor: pointer; line-height: 1; padding: 0 4px;" title="Close">&times;</button>
+        </div>
+
+        <!-- Django Body Content -->
+        <div style="padding: 20px 22px;">
+            <p id="confirmModalMessage" style="margin: 0 0 14px 0; font-size: 0.95rem; line-height: 1.5; color: var(--dj-text, #1e293b);"></p>
+
+            <!-- Django Summary Box -->
+            <div id="confirmSummaryBox" style="background: var(--dj-bg-sub, #f8f9fa); border: 1px solid var(--dj-border, #cbd5e1); border-left: 4px solid #ba2121; border-radius: 4px; padding: 12px 16px; margin-bottom: 16px;">
+                <div style="font-weight: 600; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--dj-text-sub, #64748b); margin-bottom: 6px;">Summary of changes:</div>
+                <div id="confirmModalSubmessage" style="font-size: 0.88rem; color: var(--dj-text-sub, #64748b); line-height: 1.5;"></div>
+            </div>
+
+            <!-- Sensor Data Wipe Checkbox -->
+            <div id="confirmDataCheckContainer" style="display: none; background: var(--dj-bg-sub, #f8f9fa); border: 1px solid var(--dj-border, #cbd5e1); border-radius: 4px; padding: 12px; margin-bottom: 16px;">
+                <label style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer; font-size: 0.85rem; color: var(--dj-text, #1e293b);">
+                    <input type="checkbox" id="confirmDeleteDataCheckbox" style="margin-top: 2px; accent-color: #ba2121;">
+                    <span id="confirmCheckboxLabel" style="font-weight: 500;">Also permanently delete all recorded sensor data (kWh readings & history)</span>
+                </label>
+            </div>
+
+            <!-- Django Warning Callout -->
+            <div class="django-errornote" style="display: flex; align-items: center; gap: 8px; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 9px 12px; border-radius: 4px; font-size: 0.84rem; margin-bottom: 4px;">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                <span>This action cannot be undone.</span>
+            </div>
+        </div>
+
+        <!-- Django Submit Row Footer -->
+        <div style="background: var(--dj-bg-sub, #f8f9fa); border-top: 1px solid var(--dj-border, #cbd5e1); padding: 12px 20px; display: flex; justify-content: space-between; align-items: center;">
+            <button type="button" onclick="closeCustomConfirmModal()" style="background: transparent; border: 1px solid var(--dj-border, #cbd5e1); color: var(--dj-text, #1e293b); padding: 8px 16px; border-radius: 4px; cursor: pointer; font-size: 0.88rem; font-weight: 500; transition: background 0.15s;">
+                No, take me back
+            </button>
+            <button type="button" id="confirmActionBtn" style="background: #ba2121; color: #ffffff; border: none; padding: 8px 20px; border-radius: 4px; cursor: pointer; font-size: 0.88rem; font-weight: 600; transition: background 0.15s; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 1px 3px rgba(0,0,0,0.15);">
+                Yes, I’m sure
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', path='js/admin-shell.js') }}?v=3"></script>
+<script>
+function openChangePasswordModal() {
+    document.getElementById("userMenuDropdown")?.classList.remove("open");
+    const modal = document.getElementById("changePasswordModal");
+    if (modal) {
+        modal.style.display = "flex";
+        document.getElementById("changePasswordForm")?.reset();
+        document.getElementById("changePasswordError").style.display = "none";
+        document.getElementById("changePasswordSuccess").style.display = "none";
+    }
+}
+
+function closeChangePasswordModal() {
+    const modal = document.getElementById("changePasswordModal");
+    if (modal) modal.style.display = "none";
+}
+
+document.getElementById("changePasswordForm")?.addEventListener("submit", async function(e) {
+    e.preventDefault();
+    const oldPassword = document.getElementById("oldPasswordInput").value;
+    const newPassword = document.getElementById("newPasswordInput").value;
+    const confirmPassword = document.getElementById("confirmPasswordInput").value;
+    const errorEl = document.getElementById("changePasswordError");
+    const successEl = document.getElementById("changePasswordSuccess");
+
+    errorEl.style.display = "none";
+    successEl.style.display = "none";
+
+    try {
+        const res = await fetch("/api/change_password", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                old_password: oldPassword,
+                new_password: newPassword,
+                confirm_password: confirmPassword
+            })
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+            errorEl.textContent = data.error || data.detail || "Failed to update password";
+            errorEl.style.display = "block";
+            if (res.status === 401) {
+                setTimeout(() => {
+                    window.location.href = "/login";
+                }, 1500);
+            }
+            return;
+        }
+
+        successEl.style.display = "block";
+        setTimeout(() => {
+            closeChangePasswordModal();
+        }, 1200);
+    } catch (err) {
+        errorEl.textContent = "Server error. Please try again.";
+        errorEl.style.display = "block";
+    }
+});
+
+function toggleSidebar() {
+    const sidebar = document.querySelector('.django-admin-sidebar');
+    if (!sidebar) return;
+    if (window.innerWidth <= 768) {
+        sidebar.classList.toggle('mobile-open');
+    } else {
+        const isCollapsed = sidebar.classList.toggle('collapsed');
+        localStorage.setItem('ems_admin_sidebar_collapsed', isCollapsed ? 'true' : 'false');
+    }
+    setTimeout(() => {
+        window.dispatchEvent(new Event('resize'));
+    }, 150);
+}
+
+function initSidebarPreference() {
+    if (window.innerWidth > 768) {
+        if (localStorage.getItem('ems_admin_sidebar_collapsed') === 'true') {
+            const sidebar = document.querySelector('.django-admin-sidebar');
+            if (sidebar) sidebar.classList.add('collapsed');
+        }
+    }
+}
+
+function initTheme() {
+    const savedTheme = localStorage.getItem("ems-admin-theme");
+    if (savedTheme) {
+        document.documentElement.setAttribute("data-theme", savedTheme);
+        updateThemeIcon(savedTheme);
+    } else {
+        const osDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", osDark ? "dark" : "light");
+        updateThemeIcon(osDark ? "dark" : "light");
+    }
+}
+
+function toggleTheme() {
+    const currentTheme = document.documentElement.getAttribute("data-theme") || 
+        (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    const newTheme = currentTheme === "dark" ? "light" : "dark";
+    
+    document.documentElement.setAttribute("data-theme", newTheme);
+    localStorage.setItem("ems-admin-theme", newTheme);
+    updateThemeIcon(newTheme);
+    
+    // Save to database
+    fetch('/api/user/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ theme: newTheme })
+    }).catch(err => console.error("Failed to save theme to DB", err));
+}
+
+function updateThemeIcon(theme) {
+    const btn = document.getElementById("themeToggleBtn");
+    const mobileBtn = document.getElementById("mobileThemeToggleBtn");
+    const isDark = theme === "dark";
+    if (btn) btn.textContent = isDark ? "☀️" : "🌙";
+    if (mobileBtn) mobileBtn.textContent = isDark ? "☀️ Light Mode" : "🌙 Dark Mode";
+}
+
+// ── Global Data Fetch Loading Controls ─────────────────────────────────
+let activeFetchCount = 0;
+let loaderSafetyTimeout = null;
+
+function showGlobalLoader(text = "Loading Data...") {
+    const loader = document.getElementById("globalAdminLoader");
+    const progress = document.getElementById("globalAdminProgress");
+    const label = document.getElementById("adminLoaderText");
+    
+    if (label) label.textContent = text;
+    if (loader) loader.classList.add("active");
+    if (progress) {
+        progress.style.opacity = "1";
+        progress.classList.add("animating");
+    }
+
+    if (loaderSafetyTimeout) clearTimeout(loaderSafetyTimeout);
+    loaderSafetyTimeout = setTimeout(() => {
+        hideGlobalLoader();
+    }, 2500);
+}
+
+function hideGlobalLoader() {
+    if (loaderSafetyTimeout) {
+        clearTimeout(loaderSafetyTimeout);
+        loaderSafetyTimeout = null;
+    }
+    const loader = document.getElementById("globalAdminLoader");
+    const progress = document.getElementById("globalAdminProgress");
+    if (loader) loader.classList.remove("active");
+    if (progress) {
+        progress.style.width = "100%";
+        setTimeout(() => {
+            progress.style.opacity = "0";
+            progress.classList.remove("animating");
+            progress.style.width = "0%";
+        }, 200);
+    }
+    // Restore all loading buttons to normal state
+    document.querySelectorAll(".btn-loading").forEach(btn => {
+        btn.classList.remove("btn-loading");
+    });
+}
+
+async function handleLogout() {
+    showGlobalLoader("Logging out...", true);
+    try {
+        await fetch('/api/logout', { method: 'POST', silent: true });
+    } catch (e) {
+        console.error("Logout error", e);
+    } finally {
+        window.location.href = '/login';
+    }
+}
+
+// Automatic Data Request Interceptor: Shows top loading bar whenever data is fetched
+if (typeof window.fetch === "function") {
+    const originalFetch = window.fetch;
+    window.fetch = async function(...args) {
+        const options = args[1] || {};
+        const urlStr = typeof args[0] === 'string' ? args[0] : (args[0]?.url || '');
+        const isSilent = options.silent === true || urlStr.includes("live_kpi") || urlStr.includes("auth_status");
+
+        if (!isSilent) {
+            activeFetchCount++;
+            showGlobalLoader("Loading Data...");
+        }
+
+        try {
+            const response = await originalFetch.apply(this, args);
+            return response;
+        } finally {
+            if (!isSilent) {
+                activeFetchCount = Math.max(0, activeFetchCount - 1);
+                if (activeFetchCount === 0) {
+                    setTimeout(() => {
+                        if (activeFetchCount === 0) hideGlobalLoader();
+                    }, 100);
+                }
+            }
+        }
+    };
+}
+
+// Form Submit Loading Handler (Only for standard non-AJAX form submissions)
+document.addEventListener("submit", (e) => {
+    // If handled by JavaScript via preventDefault(), let the fetch handler or local handler manage it
+    setTimeout(() => {
+        if (e.defaultPrevented) return;
+        
+        const form = e.target;
+        const btn = form.querySelector('button[type="submit"], .submit-btn');
+        if (btn) btn.classList.add("btn-loading");
+        showGlobalLoader("Processing...");
+
+        // Auto-clear loader after 1.5s for file downloads / GET forms
+        if (form && (form.action.includes("download") || form.action.includes("export") || form.method.toUpperCase() === "GET")) {
+            setTimeout(hideGlobalLoader, 1500);
+        }
+    }, 0);
+});
+
+function initColorTheme() {
+    const savedColor = localStorage.getItem("ems_admin_color_theme") || "blue";
+    setColorTheme(savedColor);
+}
+
+function setColorTheme(colorName) {
+    let primary = null;
+    let sub = null;
+    
+    if (colorName === "custom") {
+        primary = localStorage.getItem("ems_custom_primary") || "#4f46e5";
+        sub = localStorage.getItem("ems_custom_sub") || "#6366f1";
+        document.documentElement.style.setProperty("--dj-header-bg", primary);
+        document.documentElement.style.setProperty("--dj-header-bg-sub", sub);
+        document.documentElement.style.setProperty("--dj-link", primary);
+        document.documentElement.setAttribute("data-color-theme", "custom");
+    } else {
+        document.documentElement.style.removeProperty("--dj-header-bg");
+        document.documentElement.style.removeProperty("--dj-header-bg-sub");
+        document.documentElement.style.removeProperty("--dj-link");
+        document.documentElement.setAttribute("data-color-theme", colorName);
+    }
+    localStorage.setItem("ems_admin_color_theme", colorName);
+    
+    // Save to database
+    const payload = { color_preset: colorName };
+    if (primary) payload.custom_primary = primary;
+    if (sub) payload.custom_sub = sub;
+    
+    fetch('/api/user/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+    }).catch(err => console.error("Failed to save color theme to DB", err));
+}
+
+initColorTheme();
+
+document.addEventListener("DOMContentLoaded", () => {
+    initTheme();
+    initColorTheme();
+    initSidebarPreference();
+    hideGlobalLoader();
+});
+
+window.addEventListener("load", hideGlobalLoader);
+
+document.addEventListener("click", function(e) {
+    const dropdown = document.getElementById("userMenuDropdown");
+    const btn = document.getElementById("userMenuBtn");
+    if (dropdown && !dropdown.contains(e.target) && e.target !== btn) {
+        dropdown.classList.remove("open");
+    }
+});
+</script>
+{% block admin_scripts %}{% endblock %}
+{% endblock %}

@@ -16,3 +16,7 @@
 *__pycache__
 *C:\Users\vakav\virtualpy\fuso_multiple_energymeters\EMS_Fuso\routers\__pycache__
 *Fusoems
+*data/
+*versioning_apmode
+*logs/
+*meter_config/

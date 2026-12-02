@@ -1,0 +1,257 @@
+{% extends "layouts/admin.html" %}
+{% from "partials/icons.html" import icon_search, icon_chevron_down %}
+{% set active_page = 'devices' %}
+
+{% block page_title %}System Setup{% endblock %}
+
+{% block admin_head %}
+<!-- SortableJS for Drag and Drop -->
+<script src="{{ url_for('static', path='js/vendor/Sortable.min.js') }}"></script>
+
+{% endblock %}
+
+{% block admin_content %}
+
+
+
+        <div class="django-breadcrumbs" style="padding: 10px; background: var(--dj-bg-sub); border: 1px solid var(--dj-border); font-size: 0.85rem; margin-bottom: 20px; border-radius: 4px; color: var(--dj-text-sub);">
+            <a href="/admin" style="color: var(--dj-link); text-decoration: none;">Home</a> &rsaquo; 
+            <a href="#" style="color: var(--dj-link); text-decoration: none;">System Setup</a> &rsaquo; 
+            <span id="breadcrumb-current" style="color: var(--dj-text);">Plants</span>
+        </div>
+        
+        <div id="importResult" style="display:none; padding: 10px; background: #dff0d8; color: #3c763d; margin-bottom: 15px; border-radius: 4px; border: 1px solid #d6e9c6;"></div>
+
+        <!-- Locations View -->
+        <div id="view_locations" class="model-view">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; gap: 10px;">
+                <h1 style="margin: 0; font-size: 1.5rem; font-weight: normal; color: var(--dj-text);">Select location to change</h1>
+                {% if role == 'admin' %}
+                <button type="button" onclick="openCreateLocationModal()" style="background: #999; color: white; padding: 5px 15px; border: none; border-radius: 15px; text-transform: uppercase; font-size: 0.75rem; font-weight: bold; cursor: pointer;">Add location <span class="admin-badge" id="statLocations" style="background: white; color: black; border-radius: 10px; padding: 1px 6px; margin-left: 5px;">0</span></button>
+                {% else %}
+                <span class="admin-badge" id="statLocations" style="background: #999; color: white; border-radius: 10px; padding: 3px 8px; font-weight: bold; font-size: 0.8rem;">0 Locations</span>
+                {% endif %}
+            </div>
+            
+            <div class="admin-search-wrap" style="margin-bottom: 15px;">
+                <input type="text" id="locationSearchInput" class="admin-search-input" placeholder="Search locations..." onkeyup="filterLocations()" style="padding: 8px 12px; border: 1px solid var(--dj-border); background: var(--dj-bg); color: var(--dj-text); width: 100%; max-width: 300px; border-radius: 4px; font-size: 0.9rem;">
+            </div>
+            
+            <div id="locationsGridView" class="plants-stack-grid">
+                <!-- Location cards rendered via admin_v2.js -->
+            </div>
+        </div>
+
+        <!-- Plants View -->
+        <div id="view_plants" class="model-view active">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; gap: 10px;">
+                <h1 style="margin: 0; font-size: 1.5rem; font-weight: normal; color: var(--dj-text);">Select plant to change</h1>
+                {% if role == 'admin' %}
+                <button type="button" onclick="openPlantModal()" style="background: #999; color: white; padding: 5px 15px; border: none; border-radius: 15px; text-transform: uppercase; font-size: 0.75rem; font-weight: bold; cursor: pointer;">Add plant <span class="admin-badge" id="statPlants" style="background: white; color: black; border-radius: 10px; padding: 1px 6px; margin-left: 5px;">0</span></button>
+                {% else %}
+                <span class="admin-badge" id="statPlants" style="background: #999; color: white; border-radius: 10px; padding: 3px 8px; font-weight: bold; font-size: 0.8rem;">0 Plants</span>
+                {% endif %}
+            </div>
+            
+            <div class="admin-search-wrap" style="margin-bottom: 15px;">
+                <input type="text" id="plantSearchInput" class="admin-search-input" placeholder="Search plants..." onkeyup="filterPlants()" style="padding: 8px 12px; border: 1px solid var(--dj-border); background: var(--dj-bg); color: var(--dj-text); width: 100%; max-width: 300px; border-radius: 4px; font-size: 0.9rem;">
+            </div>
+            
+            <div id="plantsGridView" class="plants-stack-grid">
+                <!-- Plant stack cards rendered via admin_v2.js -->
+            </div>
+        </div>
+
+        <!-- Groups View -->
+        <div id="view_groups" class="model-view">
+            <!-- Header Bar -->
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--dj-border);">
+                <div>
+                    <h1 style="margin: 0; font-size: 1.45rem; font-weight: 600; color: var(--dj-text);">Meter Groups</h1>
+                    <p style="margin: 3px 0 0 0; font-size: 0.82rem; color: var(--dj-text-sub);">Organize meters by zone, compressor, or department with configuration priority indicators.</p>
+                </div>
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    {% if role == 'admin' %}
+                    <button type="button" onclick="openCreateGroupModal()" style="background: var(--dj-header-bg, #417690); color: #fff; padding: 8px 16px; border: none; border-radius: 6px; font-size: 0.82rem; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.12);">
+                        <span>+ Add Meter Group</span>
+                        <span class="admin-badge" id="statGroupCount" style="background: rgba(255,255,255,0.22); color: #fff; border-radius: 10px; padding: 1px 8px; font-size: 0.75rem;">0</span>
+                    </button>
+                    {% else %}
+                    <span class="admin-badge" id="statGroupCount" style="background: var(--dj-header-bg, #417690); color: white; border-radius: 6px; padding: 5px 10px; font-weight: 600; font-size: 0.8rem;">0 Groups</span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Priority Summary Strip -->
+            <div id="groupPriorityStrip" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px;"></div>
+
+            <!-- Toolbar: Filter + Quick Presets -->
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-bottom: 18px;">
+                <div style="border: 1px solid var(--dj-border); padding: 12px 16px; background: var(--dj-bg); border-radius: 6px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                    <label for="groupFilterSelect" style="font-weight: 600; color: var(--dj-text-sub); font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.04em;">Filter:</label>
+                    <select id="groupFilterSelect" class="form-control" style="flex: 1; min-width: 180px; padding: 7px 10px; border: 1px solid var(--dj-border); background: var(--dj-bg-sub); color: var(--dj-text); border-radius: 4px; font-size: 0.85rem;" onchange="filterMeterGroups()">
+                        <option value="all">All Groups</option>
+                    </select>
+                    <select id="groupPriorityFilter" class="form-control" style="min-width: 150px; padding: 7px 10px; border: 1px solid var(--dj-border); background: var(--dj-bg-sub); color: var(--dj-text); border-radius: 4px; font-size: 0.85rem;" onchange="filterMeterGroups()">
+                        <option value="all">All Priorities</option>
+                        <option value="needs_meters">🟠 Needs Meters (0)</option>
+                        <option value="no_location">🔵 No Location</option>
+                        <option value="active">🟢 Active &amp; Ready</option>
+                    </select>
+                </div>
+
+                <div style="border: 1px solid var(--dj-border); padding: 12px 16px; background: var(--dj-bg); border-radius: 6px;">
+                    <div style="font-size: 0.78rem; color: var(--dj-text-sub); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 8px;">Quick Presets</div>
+                    <div id="groupPresetsList">Loading presets...</div>
+                </div>
+            </div>
+
+            <div id="meterGroupsList" class="plants-stack-grid">
+                <div class="admin-empty-state">Loading groups...</div>
+            </div>
+        </div>
+
+        <!-- Devices View -->
+        <div id="view_devices" class="model-view">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                <h1 style="margin: 0; font-size: 1.5rem; font-weight: normal; color: var(--dj-text);">Discovered Devices</h1>
+                <div>
+                    <span style="margin-right: 15px; color: var(--dj-text-sub); font-size: 0.9rem;">Inbox: <span id="deviceCountBadgeTop" style="font-weight: bold;">0</span></span>
+                    <button type="button" class="btn-refresh" onclick="loadDiscoveredDevices()" style="background: var(--dj-header-bg); color: white; padding: 5px 15px; border: none; border-radius: 15px; text-transform: uppercase; font-size: 0.75rem; font-weight: bold; cursor: pointer;">Refresh <span class="admin-badge live" id="deviceCountBadge" style="background: white; color: black; border-radius: 10px; padding: 1px 6px; margin-left: 5px;">0</span></button>
+                </div>
+            </div>
+            
+            <div id="discoveredDevicesList" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 12px; margin-bottom: 20px;">
+                <div class="admin-empty-state">Loading devices...</div>
+            </div>
+            
+            <div style="display: flex; justify-content: space-between; align-items: center; margin: 30px 0 10px 0; border-bottom: 1px solid var(--dj-border); padding-bottom: 8px; flex-wrap: wrap; gap: 10px;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <h2 style="font-size: 1.2rem; font-weight: normal; color: var(--dj-text); margin: 0;">Device Inbox & Sync Activity</h2>
+                    <span id="syncLogCountBadge" class="admin-badge" style="background: var(--dj-link); color: white; border-radius: 10px; padding: 2px 8px; font-size: 0.75rem; font-weight: bold;">0 Logs</span>
+                </div>
+                <div style="display: flex; gap: 8px; align-items: center;">
+                    <button type="button" id="filterSyncAll" class="sync-filter-btn active" onclick="setSyncLogFilter('all')" style="padding: 4px 10px; font-size: 0.75rem; border-radius: 4px; border: 1px solid var(--dj-border); background: var(--dj-link); color: white; cursor: pointer;">All Traffic</button>
+                    <button type="button" id="filterSyncOffline" class="sync-filter-btn" onclick="setSyncLogFilter('offline')" style="padding: 4px 10px; font-size: 0.75rem; border-radius: 4px; border: 1px solid var(--dj-border); background: var(--dj-bg-sub); color: var(--dj-text); cursor: pointer;">💾 Offline Flushes Only</button>
+                </div>
+            </div>
+
+            <div style="overflow-x: auto; border: 1px solid var(--dj-border); border-radius: 4px; background: var(--dj-bg);">
+                <table class="psc-table" style="width: 100%; font-size: 0.85rem; margin: 0;">
+                    <thead>
+                        <tr class="admin-table-header" style="background: var(--dj-header-bg-sub); color: var(--dj-header-text);">
+                            <th style="padding: 8px 12px; text-align: left;">Source / Type</th>
+                            <th style="padding: 8px 12px; text-align: left;">Device ID</th>
+                            <th style="padding: 8px 12px; text-align: left;">Assigned Plant</th>
+                            <th style="padding: 8px 12px; text-align: left;">Reading Timestamp (Hardware RTC)</th>
+                            <th style="padding: 8px 12px; text-align: left;">Server Received Time</th>
+                            <th style="padding: 8px 12px; text-align: center;">Meters</th>
+                            <th style="padding: 8px 12px; text-align: right;">Sender IP</th>
+                        </tr>
+                    </thead>
+                    <tbody id="inboxDevicesList">
+                        <tr>
+                            <td colspan="7" class="admin-empty-state" style="padding: 20px; text-align: center;">Waiting for device telemetry...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+<!-- Modals -->
+{% include "partials/admin_modals.html" %}
+
+<!-- Create Group Modal (Moved from admin_groups.html) -->
+<div id="createGroupModal" class="modal-overlay" style="display: none;">
+    <div class="modal-content" style="max-width: 400px;">
+        <div class="modal-header">
+            <h2>Create Custom Group</h2>
+            <button type="button" class="close-modal-btn" onclick="closeCreateGroupModal()">&times;</button>
+        </div>
+        <div class="modal-body">
+            <form id="createGroupForm">
+                <div class="form-group" style="margin-bottom: 14px;">
+                    <label for="newGroupName">Group Name</label>
+                    <input type="text" id="newGroupName" required placeholder="e.g. All Compressors">
+                </div>
+                <div class="form-group" style="margin-bottom: 14px;">
+                    <label for="newGroupLocation">Location</label>
+                    <select id="newGroupLocation">
+                        <option value="">Unassigned</option>
+                    </select>
+                </div>
+                <p id="groupError" class="form-error" style="display:none;"></p>
+                <button type="submit" class="submit-btn" style="width:100%;">Create Group</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Create Location Modal -->
+<div id="createLocationModal" class="modal-overlay" style="display: none;">
+    <div class="modal-content" style="max-width: 400px;">
+        <div class="modal-header">
+            <h2>Add Location</h2>
+            <button type="button" class="close-modal-btn" onclick="closeCreateLocationModal()">&times;</button>
+        </div>
+        <div class="modal-body">
+            <form id="createLocationForm">
+                <div class="form-group" style="margin-bottom: 14px;">
+                    <label for="newLocationName">Location Name</label>
+                    <input type="text" id="newLocationName" required placeholder="e.g. Building A">
+                </div>
+                <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px;">
+                    <button type="button" class="action-btn" onclick="closeCreateLocationModal()">Cancel</button>
+                    <button type="submit" class="submit-btn">Save Location</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block admin_scripts %}
+<script>
+    function switchModel(modelId, modelName) {
+        const viewEl = document.getElementById('view_' + modelId);
+        if (!viewEl) return;
+
+        document.querySelectorAll('.model-view').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.django-nav-link').forEach(el => el.classList.remove('active'));
+
+        viewEl.classList.add('active');
+        const navEl = document.getElementById('nav_' + modelId);
+        if (navEl) navEl.classList.add('active');
+
+        if (modelName) {
+            document.getElementById('breadcrumb-current').textContent = modelName;
+        }
+    }
+
+    // Auto-switch view based on ?view= query param or #hash
+    (function() {
+        const viewMap = {
+            'locations': 'Locations',
+            'groups':    'Meter Groups',
+            'plants':    'Plants',
+            'devices':   'Discovered Devices'
+        };
+
+        function syncAdminViewFromUrl() {
+            const params = new URLSearchParams(window.location.search);
+            const hashView = (window.location.hash || '').replace('#', '');
+            const target = params.get('view') || hashView || 'plants';
+            if (viewMap[target]) {
+                switchModel(target, viewMap[target]);
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', syncAdminViewFromUrl);
+        window.addEventListener('hashchange', syncAdminViewFromUrl);
+    })();
+    
+    // Make role available to admin_v2.js
+    window.userRole = "{{ role }}";
+</script>
+<script src="{{ url_for('static', path='js/admin.js') }}?v=31"></script>
+{% endblock %}

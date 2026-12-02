@@ -1,0 +1,124 @@
+{% extends "layouts/app.html" %}
+{% from "partials/icons.html" import icon_home %}
+{% from "partials/filter_bar.html" import render_filter_bar %}
+
+{% set active_nav = 'dashboard' %}
+{% block title %}Energy Monitoring System | EMS{% endblock %}
+{% block page_title %}Energy Monitoring System{% endblock %}
+{% block page_subtitle %}Live monitoring &amp; shift analysis{% endblock %}
+
+{% block app_head %}
+<link rel="stylesheet" href="{{ url_for('static', path='css/plant-dashboard.css') }}?v=38">
+{% endblock %}
+
+{% block app_content %}
+<!-- Landing View (Shown when NO plant is selected) -->
+<div id="landingView">
+    <div class="landing-centered-layout">
+        <div class="landing-header-center">
+            <h1 class="landing-headline">
+                Welcome to <span class="landing-brand">FUSO</span> Energy Monitoring System
+            </h1>
+            <p class="landing-tagline">
+                Select a manufacturing plant to begin monitoring real-time power, shift performance, and submeter energy efficiency.
+            </p>
+            <div class="landing-plant-selector-wrapper" id="landingSelectorControls" style="display: flex; gap: 14px; max-width: 620px; margin: 0 auto; flex-wrap: wrap;">
+                <div class="landing-plant-selector" id="locationFilterContainer" style="flex: 1; min-width: 220px;">
+                    <label class="landing-selector-label" for="locationFilterSelect">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+                        Filter Location
+                    </label>
+                    <select id="locationFilterSelect" class="landing-select" aria-label="Filter Plants by Location">
+                        <option value="all">All Locations</option>
+                    </select>
+                </div>
+                <div class="landing-plant-selector" style="flex: 1.4; min-width: 260px;">
+                    <label class="landing-selector-label" for="plantSelect">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                        Select Plant
+                        <span class="landing-kbd">Ctrl+K</span>
+                    </label>
+                    <select id="plantSelect" class="landing-select" aria-label="Select Manufacturing Plant">
+                        <option value="">Choose a plant...</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- Logo Watermark Below Selector Cards -->
+        <div class="landing-watermark">
+            <img src="{{ url_for('static', path='images/logo.svg') }}" alt="FUSO">
+        </div>
+    </div>
+</div>
+
+<!-- Dashboard View (Shown when a plant IS selected) -->
+<div id="dashboardView" data-initial-plant="{{ initial_plant or '' }}" style="display: none;" class="dashboard-centered-layout">
+
+    <!-- Historical Filters Panel (Moved inside dashboard view) -->
+    {{ render_filter_bar(
+        panel_id="historyFilterPanel", 
+        panel_class="filter-panel", 
+        has_title=true, 
+        submit_text="Apply Filters", 
+        extra_buttons='<button id="exportCsvBtn" class="submit-btn export-btn" type="button">Export CSV</button>'
+    ) }}
+
+    <div class="dashboard-toolbar" id="mainViewToggles">
+        <div class="dashboard-tabs">
+            <button class="dash-tab active-view-btn" id="btnPlantLive" type="button">Live Monitoring</button>
+            <button class="dash-tab" id="btnPlantHistory" type="button">Historical Analysis</button>
+        </div>
+        <div style="display: flex; gap: 20px; align-items: center; flex-wrap: wrap; justify-content: flex-end;">
+            <div class="gauge-switch-wrapper" id="gaugeToggleContainer" style="display: flex; align-items: center;">
+                <span style="margin-right: 10px; font-weight: 500; color: var(--text-sub); font-size: 0.9rem;">Show Gauges</span>
+                <label class="ios-switch">
+                    <input type="checkbox" id="gaugeViewToggle">
+                    <span class="ios-slider"></span>
+                </label>
+            </div>
+            <div class="dashboard-device-selector">
+                <label for="meterSelect">Select Device</label>
+                <div class="select-wrapper">
+                    <select id="meterSelect" class="landing-select" aria-label="Select Meter">
+                        <option value="all">All Meters</option>
+                        <!-- Filled dynamically -->
+                    </select>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Live View -->
+    <div id="liveViewContainer" class="plant-live-panel">
+        <div id="liveKpiStrip" class="kpi-grid" style="margin-bottom: 24px;"></div>
+        
+        <p id="liveLastUpdated" class="last-updated-info"></p>
+        <div class="cards" id="cardsContainer"></div>
+    </div>
+    
+    <!-- History View -->
+    <div id="historyViewContainer" class="plant-history-panel" style="display: none;">
+        <div id="historySummaryStrip" class="kpi-grid" style="margin-bottom: 24px;"></div>
+        <div class="cards" id="historyCardsContainer"></div>
+    </div>
+
+    <!-- Floating Home Button (Returns to landing view by resetting plant select) -->
+    <button id="floatingHomeBtn" class="floating-home-btn" aria-label="Go to Home" style="display:none; border:none; cursor:pointer;" onclick="document.getElementById('plantSelect').value=''; document.getElementById('plantSelect').dispatchEvent(new Event('change'));">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 10.5L12 3l9 7.5"></path>
+            <path d="M5 9.5V21h14V9.5"></path>
+        </svg>
+        <span>Home</span>
+    </button>
+</div>
+{% endblock %}
+
+{% block floating_actions %}
+    {% include "partials/login_modal.html" %}
+{% endblock %}
+
+{% block app_scripts %}
+<script src="{{ url_for('static', path='js/vendor/chart.min.js') }}"></script>
+<script src="{{ url_for('static', path='js/plant-dashboard.js') }}?v=113"></script>
+{% endblock %}

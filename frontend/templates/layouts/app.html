@@ -1,0 +1,192 @@
+{% extends "layouts/base.html" %}
+{% from "partials/icons.html" import icon_clock %}
+
+{% block head_extra %}
+<style>
+.native-topbar {
+    background: #ffffff;
+    border-top: 3px solid #dc2626;
+    border-bottom: 1px solid #e2e8f0;
+    padding: 10px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+.native-topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-width: 0;
+}
+.native-brand-link {
+    display: flex;
+    align-items: center;
+    text-decoration: none;
+    flex-shrink: 0;
+}
+.native-brand-divider {
+    width: 1px;
+    height: 30px;
+    background: #e2e8f0;
+    flex-shrink: 0;
+}
+.native-titles h1 {
+    margin: 0;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: #0f172a;
+    line-height: 1.25;
+}
+.native-titles .subtitle {
+    margin: 2px 0 0 0;
+    font-size: 0.78rem;
+    color: #64748b;
+}
+.native-topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.native-shift-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    font-size: 0.8rem;
+    color: #334155;
+    font-weight: 600;
+}
+.native-shift-pill svg {
+    width: 15px;
+    height: 15px;
+    color: #64748b;
+    flex-shrink: 0;
+}
+.native-shift-pill h3 {
+    margin: 0;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #0f172a;
+}
+.native-login-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    color: #334155;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+}
+.native-login-btn:hover {
+    background: #f1f5f9;
+    border-color: #94a3b8;
+}
+.native-topbar .live-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    border: 1px solid transparent;
+}
+.native-topbar .live-status .status-icon {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+}
+.native-topbar .live-status.state-live {
+    background: #dcfce7;
+    color: #15803d;
+    border-color: #bbf7d0;
+}
+.native-topbar .live-status.state-live .status-icon {
+    background: #16a34a;
+    box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.2);
+}
+.native-topbar .live-status.state-gateway {
+    background: #fef3c7;
+    color: #b45309;
+    border-color: #fde68a;
+}
+.native-topbar .live-status.state-gateway .status-icon {
+    background: #d97706;
+    box-shadow: none;
+}
+.native-topbar .live-status.state-offline {
+    background: #fee2e2;
+    color: #b91c1c;
+    border-color: #fecaca;
+}
+.native-topbar .live-status.state-offline .status-icon {
+    background: #dc2626;
+    box-shadow: none;
+}
+</style>
+{% block app_head %}{% endblock %}
+{% endblock %}
+
+{% block content %}
+<div class="ems-layout">
+    <div class="ems-main" style="margin-left: 0; width: 100%;">
+        <header class="navbar native-topbar">
+            <div class="native-topbar-left">
+                <a href="/" class="native-brand-link" title="Home">
+                    <img src="{{ url_for('static', path='images/logo.svg') }}" alt="FUSO" style="height: 38px;">
+                </a>
+                <span class="native-brand-divider"></span>
+                <div class="native-titles">
+                    {% block page_heading %}
+                    <h1 id="dashboardTitle">{% block page_title %}EMS Dashboard{% endblock %}</h1>
+                    <p class="subtitle" id="pageSubtitle">{% block page_subtitle %}Energy Monitoring System{% endblock %}</p>
+                    {% endblock %}
+                </div>
+            </div>
+            <div class="native-topbar-right">
+                {% block topbar_actions %}{% endblock %}
+                <div id="liveStatus" class="live-status state-offline" style="display: none;">
+                    <span class="status-icon"></span> <span id="liveStatusLabel">Offline</span>
+                </div>
+                <div class="native-shift-pill" title="Current Shift">
+                    {{ icon_clock() }}
+                    <h3 id="currentTime"></h3>
+                </div>
+                <button id="authBtn" class="native-login-btn" type="button" title="Admin Login" aria-label="Login/Logout">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path><polyline points="10 17 15 12 10 7"></polyline><line x1="15" y1="12" x2="3" y2="12"></line></svg>
+                    <span>Admin</span>
+                </button>
+            </div>
+        </header>
+
+        {% block flow_bar %}{% endblock %}
+        {% block filter_bar %}{% endblock %}
+
+        <main class="ems-content">
+            {% block app_content %}{% endblock %}
+        </main>
+    </div>
+</div>
+
+{% block floating_actions %}{% endblock %}
+{% endblock %}
+
+{% block scripts %}
+{% block app_scripts %}{% endblock %}
+{% endblock %}
