@@ -1,16 +1,32 @@
 # -*- mode: python ; coding: utf-8 -*-
+from PyInstaller.utils.hooks import collect_submodules
+
+hiddenimports = ['uvicorn.logging', 'uvicorn.loops.auto', 'uvicorn.protocols.http.auto', 'uvicorn.protocols.websockets.auto', 'uvicorn.lifespan.on', 'asgiref', 'bcrypt', 'fpdf', 'openpyxl']
+hiddenimports += collect_submodules('ems_project')
+hiddenimports += collect_submodules('accounts')
+hiddenimports += collect_submodules('facilities')
+hiddenimports += collect_submodules('telemetry')
+hiddenimports += collect_submodules('analytics')
+hiddenimports += collect_submodules('reports')
+hiddenimports += collect_submodules('dashboard')
+hiddenimports += collect_submodules('django.contrib.admin')
+hiddenimports += collect_submodules('django.contrib.auth')
+hiddenimports += collect_submodules('django.contrib.contenttypes')
+hiddenimports += collect_submodules('django.contrib.sessions')
+hiddenimports += collect_submodules('django.contrib.messages')
+hiddenimports += collect_submodules('django.contrib.staticfiles')
 
 
 a = Analysis(
-    ['..\\backend\\main.py'],
+    ['..\\backend\\run_frozen.py'],
     pathex=['C:\\Users\\vakav\\virtualpy\\fuso_multiple_energymeters\\EMS_Fuso\\backend'],
     binaries=[],
     datas=[('C:\\Users\\vakav\\virtualpy\\fuso_multiple_energymeters\\EMS_Fuso\\frontend', 'frontend')],
-    hiddenimports=['core.config', 'core.database', 'core.helpers', 'core.udp_server', 'api.auth', 'api.admin', 'api.telemetry', 'api.analytics', 'api.export', 'api.reports', 'api.metrics', 'api.ws', 'services.analytics_service', 'services.device_service', 'services.facility_service', 'services.group_service', 'services.meter_service', 'uvicorn.logging', 'uvicorn.loops.auto', 'uvicorn.protocols.http.auto', 'uvicorn.protocols.websockets.auto', 'uvicorn.lifespan.on', 'bcrypt', 'fpdf', 'openpyxl', 'jinja2', 'itsdangerous', 'multipart', 'starlette.middleware.sessions'],
+    hiddenimports=hiddenimports,
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=['tkinter', 'matplotlib', 'pytest', 'IPython', 'pygame', 'PIL', 'gevent', 'lxml'],
+    excludes=['tkinter', 'matplotlib', 'pytest', 'IPython', 'pygame', 'gevent', 'lxml'],
     noarchive=False,
     optimize=0,
 )

@@ -59,13 +59,13 @@ async def _scheduled_daily_rollup():
             await asyncio.sleep(30)
 
 
-def _ensure_background_services():
+async def _ensure_background_services():
     global _bg_started
     if _bg_started:
         return
     _bg_started = True
     try:
-        seed_default_admin()
+        await sync_to_async(seed_default_admin)()
     except Exception as e:
         print(f"Warning: seed_default_admin failed: {e}")
 
@@ -83,7 +83,7 @@ async def application(scope, receive, send):
         while True:
             message = await receive()
             if message["type"] == "lifespan.startup":
-                _ensure_background_services()
+                await _ensure_background_services()
                 await send({"type": "lifespan.startup.complete"})
             elif message["type"] == "lifespan.shutdown":
                 await send({"type": "lifespan.shutdown.complete"})
@@ -94,5 +94,5 @@ async def application(scope, receive, send):
         else:
             await send({"type": "websocket.close", "code": 4004})
     else:
-        _ensure_background_services()
+        await _ensure_background_services()
         await django_http_app(scope, receive, send)
