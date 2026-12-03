@@ -6,7 +6,9 @@
 #include <SD.h>
 #include <Wire.h>
 #include <RTClib.h>
-#include "gateway_config.h"
+
+// ================= PLANT CONFIGURATION =================
+#define PLANT_ID "202102"
 
 // ================= W5500 ETHERNET PINS =================
 #define W5500_MISO 12
@@ -33,10 +35,17 @@
 // ================= NETWORK SETTINGS =================
 byte mac[] = {0xDE, 0xAD, 0xBE, 0xEF, 0xFE, 0xEE};
 
+IPAddress ip(192, 168, 0, 228);
+IPAddress gateway(192, 168, 0, 254);
+IPAddress subnet(255, 255, 255, 0);
+IPAddress dns(8, 8, 8, 8);
+
+IPAddress remoteIP(192, 168, 0, 9);
+const unsigned int remotePort = 10011;
 const unsigned int localPort  = 8888;
 const char* offlineFileName = "/offline_data.json";
 
-// ================= GLOBAL OBJECTS =================
+// ================= GLOBAL OBJECTS =================.
 EthernetUDP Udp;
 EthernetUDP ntpUdp;
 ModbusMaster node;
@@ -61,10 +70,15 @@ const unsigned long ntpRetryInterval  = 3600000UL;  // Retry after 1h if offline
 const long IST_OFFSET_SECONDS         = 19800L;     // UTC+05:30 (IST)
 const unsigned long heartbeatInterval = 30000; // 30 seconds lightweight heartbeat
 
+// ================= MODBUS METER RANGE =================
+#define MIN_SLAVE_ID  1
+#define MAX_SLAVE_ID  32
+uint16_t ELM_KWH_REG = 156;
+
 // ================= CONSECUTIVE FAIL TRACKING =================
 #define OFFLINE_CONFIRM_COUNT 3
-uint8_t failCount[MAX_SUPPORTED_SLAVES + 1] = {0};
-bool    knownConnected[MAX_SUPPORTED_SLAVES + 1] = {false};
+uint8_t failCount[MAX_SLAVE_ID + 1] = {0};
+bool    knownConnected[MAX_SLAVE_ID + 1] = {false};
 
 // ================= RS485 DIRECTION CONTROL =================
 void preTransmission() {
@@ -92,7 +106,7 @@ uint8_t readKwh(uint8_t slave, float &value) {
     Serial2.read();
   }
 
-  uint8_t res = node.readHoldingRegisters(cfg.elmKwhReg, 2);
+  uint8_t res = node.readHoldingRegisters(ELM_KWH_REG, 2);
 
   // If failed due to CRC noise or temporary glitch, retry once after 20ms
   if (res != node.ku8MBSuccess) {
@@ -100,7 +114,7 @@ uint8_t readKwh(uint8_t slave, float &value) {
     while (Serial2.available()) {
       Serial2.read();
     }
-    res = node.readHoldingRegisters(cfg.elmKwhReg, 2);
+    res = node.readHoldingRegisters(ELM_KWH_REG, 2);
   }
 
   if (res == node.ku8MBSuccess) {
@@ -228,7 +242,7 @@ void initEthernet() {
 
   SPI.begin(W5500_SCK, W5500_MISO, W5500_MOSI, W5500_CS);
   Ethernet.init(W5500_CS);
-  Ethernet.begin(mac, cfg.ip, cfg.dns, cfg.gateway, cfg.subnet);
+  Ethernet.begin(mac, ip, dns, gateway, subnet);
 
   delay(500);
 
@@ -238,7 +252,7 @@ void initEthernet() {
   Udp.stop();
   if (Udp.begin(localPort)) {
     Serial.printf("[UDP] Listening on port %d, transmitting to %s:%d\n", 
-                  localPort, cfg.remoteIp.toString().c_str(), cfg.remotePort);
+                  localPort, remoteIP.toString().c_str(), remotePort);
   } else {
     Serial.println("[UDP] ERROR: Failed to bind local UDP port.");
   }
@@ -263,17 +277,11 @@ bool sendToDashboard(const char* jsonPayload, size_t len) {
     return false;
   }
 
-  if (cfg.remoteIp == IPAddress(0, 0, 0, 0)) {
-    notifyUdpSendResult(false);
-    return false;
-  }
-  if (Udp.beginPacket(cfg.remoteIp, cfg.remotePort)) {
+  if (Udp.beginPacket(remoteIP, remotePort)) {
     Udp.write((const uint8_t*)jsonPayload, len);
-    bool sent = (Udp.endPacket() == 1);
-    notifyUdpSendResult(sent);
-    return sent;
+    int ok = Udp.endPacket();
+    return (ok == 1);
   }
-  notifyUdpSendResult(false);
   return false;
 }
 
@@ -352,8 +360,6 @@ void setup() {
   delay(500);
   Serial.println("\n--- Initializing EMS Energy Meter Logger (Lamination Plant - Little Endian) ---");
 
-  loadGatewayConfig();
-
   // 1. Initialize RS485
   pinMode(MAX485_RE_DE, OUTPUT);
   digitalWrite(MAX485_RE_DE, LOW);
@@ -390,27 +396,22 @@ void setup() {
 
   // 4. Initialize W5500 Ethernet
   initEthernet();
-  initWebConfig();
-  Serial.print("[WEB] Config Portal listening at http://");
-  Serial.println(Ethernet.localIP());
   Serial.print("[ETH] Device ID: ");
-  Serial.println(cfg.deviceId);
+  Serial.println(PLANT_ID);
 
   wasNetworkConnected = isNetworkAvailable();
   if (wasNetworkConnected && rtcReady) {
     requestNTPSync();
   }
-  Serial.printf("[SYSTEM] Setup complete. Scanning Modbus meters %d to %d\n", cfg.minSlaveId, cfg.maxSlaveId);
+  Serial.printf("[SYSTEM] Setup complete. Scanning Modbus meters %d to %d\n", MIN_SLAVE_ID, MAX_SLAVE_ID);
 }
 
 // ================= MAIN LOOP =================
 void loop() {
   maintainEthernet();
-  handleWebConfig(getTimestamp(), sdReady);
 
   unsigned long currentMillis = millis();
   bool currentNetworkConnected = isNetworkAvailable();
-  handleServerDiscovery(Udp, currentNetworkConnected);
 
   // ---------------------------------------------------------
   // TASK 1: Immediate Backlog Flush on Network Restoration
@@ -437,7 +438,7 @@ void loop() {
   if (currentNetworkConnected && (currentMillis - previousHeartbeatMillis >= heartbeatInterval || previousHeartbeatMillis == 0)) {
     previousHeartbeatMillis = currentMillis;
     StaticJsonDocument<256> hbDoc;
-    hbDoc["device"]    = cfg.deviceId;
+    hbDoc["device"]    = PLANT_ID;
     hbDoc["type"]      = "heartbeat";
     hbDoc["timestamp"] = getTimestamp();
     hbDoc.createNestedArray("meters");
@@ -459,7 +460,7 @@ void loop() {
 
     // Prepare JSON Document
     StaticJsonDocument<4096> doc;
-    doc["device"]    = cfg.deviceId;
+    doc["device"]    = PLANT_ID;
     doc["timestamp"] = timeStamp;
 
     JsonArray meterArray = doc.createNestedArray("meters");
@@ -467,7 +468,7 @@ void loop() {
     uint8_t offlineCount    = 0;
 
     // Scan Modbus meters
-    for (uint8_t slave = cfg.minSlaveId; slave <= cfg.maxSlaveId; slave++) {
+    for (uint8_t slave = MIN_SLAVE_ID; slave <= MAX_SLAVE_ID; slave++) {
       float kwh = 0;
       uint8_t result = readKwh(slave, kwh);
 

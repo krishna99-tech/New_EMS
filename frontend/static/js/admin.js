@@ -301,47 +301,73 @@ window.openRegisterDeviceModal = async function(deviceId, ipAddr, meterCount, is
         <div><strong style="color:var(--text-main);">Active Meters:</strong> ${meterCount}</div>
     `;
 
-    // Populate plant select
     const sel = document.getElementById("regPlantSelect");
-    sel.innerHTML = '<option value="" disabled selected>Select a Plant…</option>';
-    globalPlants.forEach(p => {
-        const opt = document.createElement("option");
-        opt.value = p;
-        opt.textContent = p;
-        sel.appendChild(opt);
-    });
-
-    // Populate location select
     const locSel = document.getElementById("regLocationSelect");
-    locSel.innerHTML = '<option value="">Unassigned</option>';
-    globalLocations.forEach(loc => {
+
+    // Populate location select first
+    locSel.innerHTML = '<option value="">All Locations</option>';
+    (globalLocations || []).forEach(loc => {
         const opt = document.createElement("option");
         opt.value = loc.id;
         opt.textContent = loc.name;
         locSel.appendChild(opt);
     });
+    if (Array.isArray(globalPlantsDetailed) && globalPlantsDetailed.some(p => !p.location_id)) {
+        const opt = document.createElement("option");
+        opt.value = "__unassigned__";
+        opt.textContent = "Unassigned";
+        locSel.appendChild(opt);
+    }
 
-    // Auto-select location when plant changes
+    function populatePlantsForLocation(locVal) {
+        sel.innerHTML = '<option value="" disabled selected>Select a Plant…</option>';
+        const source = Array.isArray(globalPlantsDetailed) && globalPlantsDetailed.length > 0
+            ? globalPlantsDetailed
+            : (globalPlants || []).map(name => ({ name, location_id: null, location_name: null }));
+
+        const filtered = source.filter(p => {
+            if (!locVal) return true;
+            if (locVal === "__unassigned__") return !p.location_id;
+            return String(p.location_id) === String(locVal);
+        });
+
+        filtered.forEach(p => {
+            const opt = document.createElement("option");
+            opt.value = p.name;
+            opt.textContent = (!locVal && p.location_name) ? `${p.name} (${p.location_name})` : p.name;
+            sel.appendChild(opt);
+        });
+    }
+
+    populatePlantsForLocation("");
+
+    // Filter plants when Location changes
+    locSel.onchange = () => {
+        populatePlantsForLocation(locSel.value);
+    };
+
+    // If user picks a plant while "All Locations" is selected, sync Location
     sel.onchange = () => {
-        const selectedPlant = globalPlantsDetailed?.find(p => p.name === sel.value);
-        if (selectedPlant && selectedPlant.location_id) {
-            locSel.value = selectedPlant.location_id;
-        } else {
-            locSel.value = "";
+        if (!locSel.value) {
+            const selectedPlant = globalPlantsDetailed?.find(p => p.name === sel.value);
+            if (selectedPlant && selectedPlant.location_id) {
+                locSel.value = String(selectedPlant.location_id);
+            }
         }
     };
 
-    // If editing, pre-select current plant
+    // If editing, pre-select current location & plant
     if (isEdit) {
         try {
             const cfgRes = await fetch("/api/device_configs");
             const cfgData = await cfgRes.json();
             const existing = cfgData.find(c => c.device_id === deviceId);
             if (existing) {
+                const locVal = existing.location_id ? String(existing.location_id) : "";
+                locSel.value = locVal;
+                populatePlantsForLocation(locVal);
                 sel.value = existing.plant;
                 document.getElementById("regDeviceLabel").value = existing.label || "";
-                // trigger change to load location
-                sel.dispatchEvent(new Event('change'));
             }
         } catch (_) {}
     }

@@ -72,21 +72,21 @@
             <form id="registerDeviceForm">
                 <input type="hidden" id="regDeviceId">
                 <div class="form-group" style="margin-bottom: 14px;">
+                    <label for="regLocationSelect">Location</label>
+                    <select id="regLocationSelect">
+                        <option value="">All Locations</option>
+                    </select>
+                </div>
+                <div class="form-group" style="margin-bottom: 14px;">
                     <label for="regPlantSelect">Assign to Plant</label>
                     <select id="regPlantSelect" required><option value="" disabled selected>Select a Plant…</option></select>
                 </div>
                 <div class="form-group" style="margin-bottom: 14px;">
-                    <label for="regLocationSelect">Location</label>
-                    <select id="regLocationSelect">
-                        <option value="">Unassigned</option>
-                    </select>
-                </div>
-                <div class="form-group" style="margin-bottom: 14px;">
                     <label for="regDeviceLabel">Device Label <span class="text-muted">(optional)</span></label>
-                    <input type="text" id="regDeviceLabel" placeholder="e.g. Architecture Gateway">
+                    <input type="text" id="regDeviceLabel" autocomplete="off" placeholder="e.g. Main Panel Gateway">
                 </div>
                 <p id="regDeviceError" class="form-error" style="display:none;"></p>
-                <button type="submit" class="submit-btn" style="width: 100%; background: #4f46e5; color: #fff;">Save Mapping</button>
+                <button type="submit" class="submit-btn" style="width: 100%;">Save Mapping</button>
             </form>
         </div>
     </div>

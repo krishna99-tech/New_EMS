@@ -38,11 +38,11 @@
 byte mac[] = {0xDE, 0xAD, 0xBE, 0xEF, 0xFE, 0xED};
 
 IPAddress ip(192, 168, 0, 229);
-IPAddress gateway(192, 168, 0, 1);
+IPAddress gateway(192, 168, 0, 254);
 IPAddress subnet(255, 255, 255, 0);
 IPAddress dns(8, 8, 8, 8);
 
-IPAddress remoteIP(192, 168, 0, 159);
+IPAddress remoteIP(192, 168, 0, 9);
 const unsigned int remotePort = 10011;
 const unsigned int localPort  = 8888;
 
@@ -232,6 +232,17 @@ void initEthernet() {
   delay(150);
   digitalWrite(W5500_RST, HIGH);
   delay(200);
+
+  // Derive a unique, collision-free Ethernet MAC from this ESP32's factory eFuse ID
+  uint64_t chipId = ESP.getEfuseMac();
+  mac[0] = 0x02; // Unicast, locally administered
+  mac[1] = (chipId >> 8)  & 0xFF;
+  mac[2] = (chipId >> 16) & 0xFF;
+  mac[3] = (chipId >> 24) & 0xFF;
+  mac[4] = (chipId >> 32) & 0xFF;
+  mac[5] = (chipId >> 40) & 0xFF;
+  Serial.printf("[ETH] MAC Address: %02X:%02X:%02X:%02X:%02X:%02X\n",
+                mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 
   SPI.begin(W5500_SCK, W5500_MISO, W5500_MOSI, W5500_CS);
   Ethernet.init(W5500_CS);
