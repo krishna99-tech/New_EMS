@@ -88,7 +88,6 @@ function buildVisualSignature(payload) {
         if (!row) return row;
         const copy = { ...row };
         delete copy.id;
-        delete copy.timestamp;
         return copy;
     };
 
@@ -392,11 +391,6 @@ function scheduleRefreshFromStream() {
                 await loadData();
                 return;
             }
-            if (!shiftAnalysisToggle.checked && !customTimeToggle.checked &&
-                meterSelect.value !== "all" && selectedMeta && selectedMeta.type === "submeter") {
-                // Single submeter in base mode = yesterday snapshot (non-live).
-                return;
-            }
             await loadBaseCardsOnMeterSelection();
         } catch (_e) {
             // no-op: stream should continue even if one refresh fails
@@ -698,7 +692,7 @@ async function loadPlants() {
 
     if (locationFilterContainer && locationFilterSelect && locations.length > 0) {
         locationFilterContainer.style.display = "block";
-        locationFilterSelect.innerHTML = `<option value="all">All Locations (${detailedPlants.length})</option>`;
+        locationFilterSelect.innerHTML = `<option value="all">All Locations (${locations.length})</option>`;
         
         locations.forEach(loc => {
             const count = detailedPlants.filter(dp => dp.location_name === loc).length;
@@ -718,6 +712,9 @@ async function loadPlants() {
 
         locationFilterSelect.onchange = () => {
             populatePlantSelect(locationFilterSelect.value);
+            if (typeof populateLandingGroupSelect === "function") {
+                populateLandingGroupSelect(locationFilterSelect.value);
+            }
         };
     }
 
@@ -1380,14 +1377,18 @@ function createCardsForAll(dataArray) {
 
         meterDiv.className = "meter-section";
 
+        const isSingleSubmeterCard = (d.meter_type === "submeter" && !barGraphToggle.checked && !window.gaugeViewMode);
+
         // Create a container for the cards within this section to keep them organized
         const cardGrid = document.createElement("div");
         cardGrid.className = "cards"; // Reuse the grid styling
 
-        meterDiv.innerHTML = `
-            <h3 class="meter-section-title">${d.meter_name}</h3>
-            <p class="last-updated-info">Last Updated: ${d.timestamp}</p>
-        `;
+        if (!isSingleSubmeterCard) {
+            meterDiv.innerHTML = `
+                <h3 class="meter-section-title">${d.meter_name}</h3>
+                <p class="last-updated-info">Last Updated: ${d.timestamp}</p>
+            `;
+        }
 
         // Incomer meter
         if (d.meter_type === "incomer") {
@@ -1444,7 +1445,8 @@ function createCardsForAll(dataArray) {
             } else {
                 cardGrid.insertAdjacentHTML('beforeend', getCardHTML("Energy", d.kwh, "kWh", d.status, true, d.meter_name, {
                     btnText: d.status === "OK" ? "Device Online" : "Check Device",
-                    titleLabel: `${d.meter_name} - ${d.status === "OK" ? "Device Online" : "Check Device"}`
+                    titleLabel: `${d.meter_name} - ${d.status === "OK" ? "Device Online" : "Check Device"}`,
+                    description: `Last Updated: ${d.timestamp || "--"}`
                 }));
             }
         }
@@ -1986,9 +1988,84 @@ async function loadLandingOverview() {
     }
 }
 
+function populateLandingGroupSelect(locFilter = "all") {
+    const container = document.getElementById("groupLandingContainer");
+    const select = document.getElementById("groupLandingSelect");
+    if (!container || !select) return;
+
+    const allGroups = window._landingMeterGroups || [];
+    const activeGroups = allGroups.filter(g => (g.members || []).length > 0);
+    if (activeGroups.length === 0) {
+        container.style.display = "none";
+        return;
+    }
+
+    const filtered = (locFilter && locFilter !== "all")
+        ? activeGroups.filter(g => (g.location_name || "Unassigned") === locFilter)
+        : activeGroups;
+
+    const listToShow = filtered.length > 0 ? filtered : activeGroups;
+    select.innerHTML = `<option value="">Choose a group (${listToShow.length})...</option>`;
+    listToShow.forEach(g => {
+        const opt = document.createElement("option");
+        opt.value = g.id;
+        opt.textContent = g.location_name ? `${g.name} (${g.location_name})` : g.name;
+        select.appendChild(opt);
+    });
+    container.style.display = "";
+}
+
+async function loadLandingGroups() {
+    try {
+        const res = await fetch("/api/meter_groups", { cache: "no-store" });
+        if (!res.ok) return;
+        window._landingMeterGroups = await res.json();
+        const locVal = document.getElementById("locationFilterSelect")?.value || "all";
+        populateLandingGroupSelect(locVal);
+        const sel = document.getElementById("groupLandingSelect");
+        if (sel && !sel._boundGroupNav) {
+            sel._boundGroupNav = true;
+            sel.addEventListener("change", () => {
+                if (sel.value) {
+                    window.location.href = `/group_dashboards?group=${encodeURIComponent(sel.value)}`;
+                }
+            });
+        }
+    } catch {
+        // Ignore transient errors on landing page
+    }
+}
+
+function setupLandingHeartbeatWs() {
+    if (window._landingWs) return;
+    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+    const ws = new WebSocket(`${protocol}//${window.location.host}/ws/heartbeats`);
+    window._landingWs = ws;
+    let debounceTimer = null;
+    ws.onmessage = (event) => {
+        try {
+            const data = JSON.parse(event.data || "{}");
+            if (data.event === "heartbeat_updated") {
+                const lv = document.getElementById("landingView");
+                if (!lv || lv.style.display === "none") return;
+                if (debounceTimer) clearTimeout(debounceTimer);
+                debounceTimer = setTimeout(() => loadLandingOverview(), 800);
+            }
+        } catch {
+            // ignore malformed ws message
+        }
+    };
+    ws.onclose = () => {
+        window._landingWs = null;
+        setTimeout(setupLandingHeartbeatWs, 5000);
+    };
+}
+
 async function initDashboard() {
     await loadPlants();
+    loadLandingGroups();
     loadLandingOverview();
+    setupLandingHeartbeatWs();
     setInterval(() => {
         const lv = document.getElementById("landingView");
         if (lv && lv.style.display !== "none") loadLandingOverview();

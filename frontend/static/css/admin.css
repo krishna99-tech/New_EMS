@@ -14,6 +14,8 @@
 /* ── CSS Variables for Django Admin Theme (Light & Dark) ─────────────────── */
 :root, :root[data-theme="light"] {
     --dj-bg: #ffffff;
+    --dj-page-bg: radial-gradient(rgba(14, 116, 144, 0.12) 1px, transparent 1px), linear-gradient(160deg, #e0f2fe 0%, #bae6fd 52%, #7dd3fc 100%);
+    --dj-page-bg-size: 24px 24px, 100% 100%;
     --dj-bg-sub: #f8f9fa;
     --dj-text: #1e293b;
     --dj-text-sub: #64748b;
@@ -31,6 +33,7 @@
 @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
         --dj-bg: #18181b;
+        --dj-page-bg: radial-gradient(circle at 10% 20%, hsla(238, 83%, 62%, 0.08) 0%, transparent 40%), hsl(222, 47%, 11%);
         --dj-bg-sub: #27272a;
         --dj-text: #f4f4f5;
         --dj-text-sub: #a1a1aa;
@@ -48,6 +51,7 @@
 
 :root[data-theme="dark"] {
     --dj-bg: #18181b;
+    --dj-page-bg: radial-gradient(circle at 10% 20%, hsla(238, 83%, 62%, 0.08) 0%, transparent 40%), hsl(222, 47%, 11%);
     --dj-bg-sub: #27272a;
     --dj-text: #f4f4f5;
     --dj-text-sub: #a1a1aa;
@@ -460,12 +464,13 @@
 
 /* ── Modal content box ────────────────────────────────── */
 .modal-content {
-    background: #ffffff;
-    border: 1px solid #ccc;
-    border-radius: 4px;
+    background: var(--dj-bg, #ffffff) !important;
+    border: 1px solid var(--dj-border, #cbd5e1) !important;
+    border-radius: 6px !important;
+    padding: 0 !important;
     width: 100%;
     max-width: 640px;
-    box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.22);
     overflow: hidden;
     animation: slideUpModal 0.2s ease-out;
 }
@@ -480,7 +485,8 @@
 }
 
 .light-mode .modal-content {
-    box-shadow: var(--shadow);
+    background: var(--dj-bg, #ffffff) !important;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.22);
 }
 
 /* Modal header */
@@ -2312,7 +2318,10 @@
 }
 
 body {
-    background-color: var(--dj-bg) !important;
+    background-color: #bae6fd !important;
+    background: var(--dj-page-bg) !important;
+    background-size: var(--dj-page-bg-size, 100% 100%) !important;
+    background-attachment: fixed !important;
     color: var(--dj-text) !important;
 }
 

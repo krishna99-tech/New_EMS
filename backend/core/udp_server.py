@@ -71,7 +71,7 @@ def udp_server(loop=None):
 
     while True:
         try:
-            data, addr = sock.recvfrom(4096)
+            data, addr = sock.recvfrom(8192)
             ip_addr = addr[0]
             payload = json.loads(data.decode())
 

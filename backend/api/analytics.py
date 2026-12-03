@@ -96,11 +96,13 @@ def energy_summary(
 
     shift_start_dt  = get_shift_start(now)
     shift_end_dt    = shift_start_dt + timedelta(hours=8)
-    shift_start_row = fetch_latest_value_at_or_before(cur, plant, int(meter), shift_start_dt, value_column)
-    shift_now_row   = fetch_latest_value_at_or_before(cur, plant, int(meter), now, value_column)
+    shift_in_start, shift_in_end = fetch_value_bounds_in_window(
+        cur, plant, int(meter), shift_start_dt, now, value_column
+    )
+    shift_start_row = fetch_latest_value_at_or_before(cur, plant, int(meter), shift_start_dt, value_column) or shift_in_start
 
     current_shift_start_kwh = float(shift_start_row["val"]) if shift_start_row and shift_start_row["val"] is not None else None
-    current_shift_end_kwh   = float(shift_now_row["val"])   if shift_now_row   and shift_now_row["val"]   is not None else None
+    current_shift_end_kwh   = float(shift_in_end["val"])    if shift_in_end    and shift_in_end["val"]    is not None else None
     current_shift_consumption = None
     if current_shift_start_kwh is not None and current_shift_end_kwh is not None:
         current_shift_consumption = round(max(0, current_shift_end_kwh - current_shift_start_kwh), 2)
@@ -367,12 +369,15 @@ def group_energy_summary(
             end_kwh           = float(in_window_end["val"])
             total_group_consumption += round(max(0, end_kwh - start_kwh), 2)
 
-        # Current shift consumption
-        s_start_row = fetch_latest_value_at_or_before(cur, m_plant, m_meter, shift_start_dt, value_column)
-        s_now_row   = fetch_latest_value_at_or_before(cur, m_plant, m_meter, now, value_column)
-        if s_start_row and s_start_row["val"] is not None and s_now_row and s_now_row["val"] is not None:
-            current_shift_consumption_total += round(max(0, float(s_now_row["val"]) - float(s_start_row["val"])), 2)
-            has_current_shift_data = True
+        # Current shift consumption (only if meter has at least one reading inside the current shift)
+        s_in_start, s_in_end = fetch_value_bounds_in_window(
+            cur, m_plant, m_meter, shift_start_dt, now, value_column
+        )
+        if s_in_end and s_in_end["val"] is not None:
+            s_start_row = fetch_latest_value_at_or_before(cur, m_plant, m_meter, shift_start_dt, value_column) or s_in_start
+            if s_start_row and s_start_row["val"] is not None:
+                current_shift_consumption_total += round(max(0, float(s_in_end["val"]) - float(s_start_row["val"])), 2)
+                has_current_shift_data = True
 
         windows = get_shift_windows(from_dt, to_dt)
         if mode == "totalshifts":
@@ -483,8 +488,7 @@ def group_energy_summary(
 
 
 @router.get("/api/group_live_kpis")
-def group_live_kpis(request: Request, group_id: int = None):
-    require_login(request)
+def group_live_kpis(group_id: int = None):
     if not group_id:
         raise HTTPException(status_code=400, detail="group_id is required")
 
@@ -562,12 +566,15 @@ def incomer_shift_summary(
     # Energy (kWh)
     kwh_day_buckets: dict = {}
     for window_start, window_end, _ in windows:
-        w_start_row, w_end_row = fetch_value_bounds_in_window(
+        in_first, in_last = fetch_value_bounds_in_window(
             cur, plant, int(meter), window_start, window_end, "kwh"
         )
-        if not w_start_row or not w_end_row:
+        if not in_last:
             continue
-        cons    = round(max(0, float(w_end_row["val"]) - float(w_start_row["val"])), 2)
+        w_start_row = fetch_latest_value_at_or_before(cur, plant, int(meter), window_start, "kwh") or in_first
+        if not w_start_row:
+            continue
+        cons    = round(max(0, float(in_last["val"]) - float(w_start_row["val"])), 2)
         day_key = get_production_day_key(window_start)
         kwh_day_buckets[day_key] = kwh_day_buckets.get(day_key, 0) + cons
 

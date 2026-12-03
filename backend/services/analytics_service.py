@@ -22,20 +22,33 @@ from services import group_service
 # ── Report & Raw Export Queries ────────────────────────────────────────────────
 
 def get_report_consumption_summary(plant: str, start_date: str, end_date: str):
+    start_dt = datetime.fromisoformat(str(start_date).strip().replace(" ", "T"))
+    end_dt = datetime.fromisoformat(str(end_date).strip().replace(" ", "T"))
+
     conn = get_db_connection()
     cur = get_dict_cursor(conn)
-    cur.execute("""
-        SELECT
-            meter_name,
-            meter_type,
-            MIN(kwh) as start_kwh,
-            MAX(kwh) as end_kwh
-        FROM meter_data
-        WHERE plant = ? AND timestamp >= ? AND timestamp <= ?
-        GROUP BY meter_name, meter_type
-        ORDER BY meter_type ASC, meter_name ASC
-    """, (plant, start_date, end_date))
-    rows = cur.fetchall()
+    cur.execute(
+        """
+        SELECT meter_id, name, type
+        FROM meter_config
+        WHERE plant = ?
+        ORDER BY type ASC, name ASC, meter_id ASC
+        """,
+        (plant,),
+    )
+    configs = cur.fetchall()
+
+    rows = []
+    for cfg in configs:
+        cons = compute_meter_consumption(cur, plant, int(cfg["meter_id"]), start_dt, end_dt)
+        if cons is None:
+            continue
+        rows.append({
+            "meter_name": cfg["name"] or f"Meter {cfg['meter_id']}",
+            "meter_type": cfg["type"] or "submeter",
+            "start_kwh": cons["start_kwh"],
+            "end_kwh": cons["end_kwh"],
+        })
     conn.close()
     return rows
 
@@ -311,12 +324,20 @@ def get_system_overview():
 
     cur.execute(
         """
-        SELECT COUNT(DISTINCT plant || ':' || meter_id) AS cnt
-        FROM meter_data
-        WHERE timestamp >= datetime('now', 'localtime', ?)
-          AND status = 'OK'
+        SELECT COUNT(DISTINCT mc.plant || ':' || mc.meter_id) AS cnt
+        FROM meter_config mc
+        INNER JOIN devices d
+            ON d.plant = mc.plant
+           AND d.is_configured = 1
+           AND d.last_seen IS NOT NULL
+           AND d.last_seen >= datetime('now', 'localtime', ?)
+        INNER JOIN meter_data md
+            ON md.plant = mc.plant
+           AND md.meter_id = mc.meter_id
+           AND md.timestamp >= datetime('now', 'localtime', ?)
+           AND md.status = 'OK'
         """,
-        (cutoff,),
+        (cutoff, cutoff),
     )
     online_count = cur.fetchone()["cnt"]
     conn.close()

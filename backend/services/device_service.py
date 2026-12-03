@@ -1,5 +1,6 @@
 from datetime import datetime
 from fastapi import HTTPException
+from core.config import OFFLINE_THRESHOLD_SECONDS
 from core.database import get_db_connection, get_dict_cursor
 
 
@@ -109,8 +110,6 @@ def get_all_device_heartbeats():
     rows = cur.fetchall()
     conn.close()
 
-    ONLINE_THRESHOLD = 130  # ~2 minutes (allows 1 dropped packet max)
-
     result = []
     for row in rows:
         seconds_ago = float(row["seconds_ago"] if row["seconds_ago"] is not None else 9999)
@@ -126,7 +125,7 @@ def get_all_device_heartbeats():
             "plant":         row["plant"],
             "location_id":   row.get("location_id"),
             "location_name": row.get("location_name"),
-            "online":        seconds_ago <= ONLINE_THRESHOLD,
+            "online":        seconds_ago <= OFFLINE_THRESHOLD_SECONDS,
         })
     return result
 

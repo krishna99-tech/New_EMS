@@ -119,9 +119,6 @@ def plant_dashboard(request: Request, plant_name: str):
 
 @app.get("/group_dashboards", response_class=HTMLResponse)
 def view_group_dashboards(request: Request, group: int = None):
-    redirect = require_login_page(request)
-    if redirect:
-        return redirect
     return templates.TemplateResponse(
         "dashboard/group.html",
         template_context(request, active_nav="group_dashboards", initial_group_id=group)

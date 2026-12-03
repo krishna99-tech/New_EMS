@@ -67,7 +67,7 @@ def get_all_groups(group_id: int = None, priority: str = None):
     result.sort(key=lambda g: (g["priority_rank"], (g["name"] or "").lower()))
     return result
 
-def create_group(name: str, location_id: int = None):
+def create_group(name: str, location_id: int = None, members: list = None):
     if not name:
         raise HTTPException(status_code=400, detail="Group name is required")
         
@@ -76,6 +76,16 @@ def create_group(name: str, location_id: int = None):
     try:
         cur.execute("INSERT INTO meter_groups (name, location_id) VALUES (?, ?)", (name, location_id))
         group_id = cur.lastrowid
+        seen = set()
+        for plant, meter_id in (members or []):
+            key = (str(plant), str(meter_id))
+            if not key[0] or not key[1] or key in seen:
+                continue
+            seen.add(key)
+            cur.execute(
+                "INSERT INTO meter_group_members (group_id, plant, meter_id) VALUES (?, ?, ?)",
+                (group_id, key[0], key[1]),
+            )
         conn.commit()
     except sqlite3.IntegrityError:
         conn.rollback()
@@ -87,7 +97,70 @@ def create_group(name: str, location_id: int = None):
         raise HTTPException(status_code=500, detail=str(e))
         
     conn.close()
-    return {"id": group_id, "name": name, "location_id": location_id, "members": []}
+    return get_all_groups(group_id=group_id)[0]
+
+def rename_group(group_id: int, new_name: str, location_id: int = None, update_location: bool = False):
+    clean_name = (new_name or "").strip()
+    if not clean_name:
+        raise HTTPException(status_code=400, detail="Group name is required")
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT 1 FROM meter_groups WHERE id = ?", (group_id,))
+        if not cur.fetchone():
+            conn.close()
+            raise HTTPException(status_code=404, detail="Group not found")
+        if update_location:
+            cur.execute(
+                "UPDATE meter_groups SET name = ?, location_id = ? WHERE id = ?",
+                (clean_name, location_id, group_id),
+            )
+        else:
+            cur.execute("UPDATE meter_groups SET name = ? WHERE id = ?", (clean_name, group_id))
+        conn.commit()
+    except sqlite3.IntegrityError:
+        conn.rollback()
+        conn.close()
+        raise HTTPException(status_code=400, detail="Group with this name already exists")
+    except HTTPException:
+        raise
+    except Exception as e:
+        conn.rollback()
+        conn.close()
+        raise HTTPException(status_code=500, detail=str(e))
+    conn.close()
+    return {"success": True, "id": group_id, "name": clean_name}
+
+def set_group_members(group_id: int, members: list):
+    """Replace all members of a group atomically with the given (plant, meter_id) pairs."""
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT 1 FROM meter_groups WHERE id = ?", (group_id,))
+        if not cur.fetchone():
+            conn.close()
+            raise HTTPException(status_code=404, detail="Group not found")
+
+        cur.execute("DELETE FROM meter_group_members WHERE group_id = ?", (group_id,))
+        seen = set()
+        for plant, meter_id in (members or []):
+            key = (str(plant), str(meter_id))
+            if not key[0] or not key[1] or key in seen:
+                continue
+            seen.add(key)
+            cur.execute(
+                "INSERT INTO meter_group_members (group_id, plant, meter_id) VALUES (?, ?, ?)",
+                (group_id, key[0], key[1]),
+            )
+        conn.commit()
+    except HTTPException:
+        raise
+    except Exception as e:
+        conn.rollback()
+        conn.close()
+        raise HTTPException(status_code=500, detail=str(e))
+    conn.close()
+    return {"success": True, "count": len(seen)}
 
 def update_group_location(group_id: int, location_id: int = None):
     conn = get_db_connection()

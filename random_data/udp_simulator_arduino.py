@@ -4,7 +4,7 @@ import time
 import random
 
 # Configure target IP and Port (User changed this in udp_simulator.py)
-UDP_IP = "127.0.0.1" 
+UDP_IP = "192.168.29.139" 
 UDP_PORT = 10011
 
 # The ID of the Gateway/Device sending data (Matches PLANT_ID in Arduino)

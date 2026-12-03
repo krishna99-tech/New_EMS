@@ -40,6 +40,26 @@
     border: 1px solid rgba(79, 70, 229, 0.25);
 }
 
+/* Submeter sections & notice banner layout inside #cardsContainer */
+#cardsContainer:has(> .meter-section) {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 16px;
+}
+
+#cardsContainer .live-only-notice,
+#cardsContainer .last-updated-info:first-child {
+    grid-column: 1 / -1;
+}
+
+.meter-section {
+    min-width: 0;
+}
+
+#dashboardView .meter-section > .cards:has(> .card-container:only-child) {
+    grid-template-columns: 1fr !important;
+}
+
 .plant-live-panel .cards {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
@@ -53,20 +73,36 @@
 }
 
 .filter-panel {
-    background: var(--card-bg);
-    border: 1px solid var(--border-color);
-    border-radius: 12px;
-    padding: 16px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-top: 3px solid #417690;
+    border-radius: 6px;
+    padding: 0;
     margin-bottom: 20px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+    overflow: hidden;
 }
 
 .filter-panel-title {
-    font-size: 0.72rem;
+    font-size: 0.78rem;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--text-sub);
-    margin: 0 0 12px;
+    letter-spacing: 0.05em;
+    color: #1e293b;
+    background: #f8f9fa;
+    border-bottom: 1px solid #e2e8f0;
+    padding: 10px 16px;
+    margin: 0;
+}
+
+.filter-panel .inline-note {
+    margin: 0 16px 14px;
+    padding: 8px 12px;
+    background: #fefce8;
+    border: 1px solid #fde047;
+    border-radius: 4px;
+    color: #854d0e;
+    font-size: 0.82rem;
 }
 
 .plant-grid-landing {
@@ -215,11 +251,16 @@
 .dashboard-toolbar {
     display: flex;
     justify-content: space-between;
-    align-items: flex-end;
-    gap: 16px;
-    margin-bottom: 24px;
-    border-bottom: 1px solid var(--border-color);
-    padding-bottom: 16px;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-bottom: 20px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-top: 3px solid #417690;
+    border-radius: 6px;
+    padding: 12px 16px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
 }
 
 .dashboard-tabs {
@@ -228,32 +269,32 @@
 }
 
 .dash-tab {
-    background: var(--card-bg, rgba(30, 41, 59, 0.4));
-    color: var(--text-sub, #94a3b8);
-    border: 1px solid var(--border-color, rgba(148, 163, 184, 0.15));
-    padding: 8px 18px;
-    font-size: 0.9rem;
+    background: #f8f9fa;
+    color: #334155;
+    border: 1px solid #cbd5e1;
+    padding: 8px 16px;
+    font-size: 0.86rem;
     font-weight: 600;
     cursor: pointer;
-    border-radius: 8px;
-    transition: all 0.2s ease;
+    border-radius: 4px;
+    transition: all 0.15s ease;
 }
 
 .dash-tab:hover:not(.active-view-btn) {
-    color: var(--text-main, #f1f5f9);
-    background: rgba(255, 255, 255, 0.05);
-    border-color: rgba(255, 255, 255, 0.2);
+    color: #0f172a;
+    background: #f1f5f9;
+    border-color: #94a3b8;
 }
 
 .dash-tab.active-view-btn {
     color: #ffffff !important;
-    background: var(--accent-primary, #06b6d4) !important;
-    border-color: var(--accent-primary, #06b6d4) !important;
-    box-shadow: 0 4px 12px var(--accent-2, rgba(6, 182, 212, 0.2));
+    background: #417690 !important;
+    border-color: #417690 !important;
+    box-shadow: none !important;
 }
 
 body.light-mode .dash-tab {
-    background: #ffffff !important;
+    background: #f8f9fa !important;
     color: #334155 !important;
     border: 1px solid #cbd5e1 !important;
 }
@@ -263,12 +304,12 @@ body.light-mode .dash-tab:hover:not(.active-view-btn) {
     color: #0f172a !important;
 }
 
-/* Explicit Active state for light mode so it doesn't get overridden by the white background */
+/* Explicit Active state for light mode */
 body.light-mode .dash-tab.active-view-btn {
-    background: var(--accent-primary, #06b6d4) !important;
+    background: #417690 !important;
     color: #ffffff !important;
-    border-color: var(--accent-primary, #06b6d4) !important;
-    box-shadow: 0 4px 12px var(--accent-2, rgba(6, 182, 212, 0.4)) !important;
+    border-color: #417690 !important;
+    box-shadow: none !important;
 }
 
 .dashboard-controls {
@@ -602,31 +643,24 @@ body.light-mode .dash-tab.active-view-btn {
 }
 /* ── Centered Landing Page ─────────────────────────────────────────── */
 
-/* Full-bleed sky blue canvas & frosted sky-glass navbar when #landingView is visible */
-.ems-main:has(#landingView:not([style*="display: none"])) .native-topbar {
-    background: rgba(224, 242, 254, 0.84);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border-bottom: 1px solid #bae6fd;
-    box-shadow: 0 4px 16px rgba(14, 116, 144, 0.08);
+/* White navbar for both #landingView and #dashboardView */
+.native-topbar {
+    margin: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    border-radius: 0 !important;
 }
 
-.ems-main:has(#landingView:not([style*="display: none"])) .native-brand-divider {
-    background: #bae6fd;
+.ems-main:has(#landingView:not([style*="display: none"])) .native-topbar,
+.ems-main:has(#dashboardView:not([style*="display: none"])) .native-topbar {
+    background: #ffffff !important;
+    border-top: none !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
 }
 
-.ems-main:has(#landingView:not([style*="display: none"])) .native-shift-pill,
-.ems-main:has(#landingView:not([style*="display: none"])) .native-login-btn {
-    background: rgba(255, 255, 255, 0.8);
-    border-color: #bae6fd;
-}
-
-.ems-main:has(#landingView:not([style*="display: none"])) .native-login-btn:hover {
-    background: #ffffff;
-    border-color: #7dd3fc;
-}
-
-.ems-content:has(> #landingView:not([style*="display: none"])) {
+.ems-content:has(> #landingView:not([style*="display: none"])),
+.ems-content:has(> #dashboardView:not([style*="display: none"])) {
     max-width: 100% !important;
     width: 100% !important;
     padding: 0 !important;
@@ -665,8 +699,12 @@ body.light-mode .landing-centered-layout {
 }
 
 body.light-mode .dashboard-centered-layout {
-    background-color: #f8fafc;
-    background-image: radial-gradient(rgba(0, 0, 0, 0.06) 1px, transparent 1px);
+    background-color: #bae6fd;
+    background-image:
+        radial-gradient(rgba(14, 116, 144, 0.12) 1px, transparent 1px),
+        linear-gradient(160deg, #e0f2fe 0%, #bae6fd 52%, #7dd3fc 100%);
+    background-size: 24px 24px, 100% 100%;
+    padding: 30px 28px 60px;
 }
 
 .dashboard-centered-layout {
@@ -680,6 +718,16 @@ body.light-mode .dashboard-centered-layout {
     background-size: 24px 24px;
     position: relative;
     z-index: 1;
+}
+
+.dashboard-centered-layout > .filter-panel,
+.dashboard-centered-layout > .dashboard-toolbar,
+.dashboard-centered-layout > .plant-live-panel,
+.dashboard-centered-layout > .plant-history-panel {
+    width: 100%;
+    max-width: 1320px;
+    margin-left: auto;
+    margin-right: auto;
 }
 
 /* Dashboard Toolbar Additions */
@@ -705,59 +753,43 @@ body.light-mode .floating-home-btn:hover {
     color: #ffffff !important;
 }
 
-#historyFilterPanel {
-    background: var(--card-bg, rgba(30, 41, 59, 0.4)) !important;
-    border: 1px solid var(--border-color, rgba(148, 163, 184, 0.15)) !important;
-    border-radius: 14px !important;
-    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1) !important;
-    margin: 0 0 24px 0 !important;
-    padding: 24px !important;
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-}
-
-body.light-mode #historyFilterPanel {
-    background: #ffffff !important;
-    border-color: rgba(148, 163, 184, 0.25) !important;
-    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05) !important;
-}
-
-/* History Filter Panel Inner UI */
-#historyFilterPanel .select-container {
-    gap: 8px; /* Reduced gap between elements */
+/* History Filter Panel Inner UI (shared by Plant & Group dashboards) */
+.filter-panel .select-container {
+    gap: 8px;
     flex-wrap: wrap;
+    padding: 14px 16px;
 }
 
-#historyFilterPanel .tick-card,
-#historyFilterPanel .submit-btn,
-#historyFilterPanel .export-btn {
-    height: 36px !important; /* Reduced from 44px */
+.filter-panel .tick-card,
+.filter-panel .submit-btn,
+.filter-panel .export-btn {
+    height: 36px !important;
     padding: 0 12px !important;
     font-size: 12px !important;
 }
 
-#historyFilterPanel .select-card {
+.filter-panel .select-card {
     height: auto !important;
     min-height: 36px !important;
     padding: 4px 12px !important;
     font-size: 12px !important;
 }
 
-#historyFilterPanel .tick-card,
-#historyFilterPanel .select-card {
+.filter-panel .tick-card,
+.filter-panel .select-card {
     background: rgba(255, 255, 255, 0.05) !important;
     border: 1px solid rgba(255, 255, 255, 0.1) !important;
-    border-radius: 6px !important;
+    border-radius: 4px !important;
     color: var(--text-main, #f1f5f9) !important;
 }
 
-#historyFilterPanel .tick-dot {
+.filter-panel .tick-dot {
     width: 14px !important;
     height: 14px !important;
     min-width: 14px !important;
 }
 
-#historyFilterPanel .select-card label {
+.filter-panel .select-card label {
     color: var(--text-sub, #94a3b8) !important;
     text-transform: uppercase;
     font-size: 0.65rem !important;
@@ -766,86 +798,97 @@ body.light-mode #historyFilterPanel {
 }
 
 /* Date range picker icon fixes */
-#historyFilterPanel input[type="datetime-local"] {
+.filter-panel input[type="datetime-local"] {
     color-scheme: dark;
     font-size: 12px !important;
     padding: 0 !important;
 }
 
-#historyFilterPanel .tick-card:has(input:checked) {
-    background: var(--accent-primary, #06b6d4) !important;
-    border-color: var(--accent-primary, #06b6d4) !important;
+.filter-panel .tick-card:has(input:checked) {
+    background: #417690 !important;
+    border-color: #417690 !important;
     color: #ffffff !important;
 }
 
 /* Ensure the dot inside the checked tick-card doesn't stay green */
-#historyFilterPanel .tick-card:has(input:checked) .tick-dot {
+.filter-panel .tick-card:has(input:checked) .tick-dot {
     background-color: rgba(255, 255, 255, 0.25) !important;
     border-color: #ffffff !important;
 }
 
-#historyFilterPanel .select-card select,
-#historyFilterPanel .select-card input {
+.filter-panel .select-card select,
+.filter-panel .select-card input {
     background: transparent !important;
     color: var(--text-main, #f1f5f9) !important;
     border: none !important;
     font-size: 12px !important;
 }
 
-#historyFilterPanel .submit-btn,
-#historyFilterPanel .export-btn {
-    background: var(--accent-primary, #06b6d4) !important;
+.filter-panel .submit-btn {
+    background: #417690 !important;
     color: #ffffff !important;
-    border-radius: 6px !important;
+    border-radius: 4px !important;
     border: none !important;
     font-weight: 600 !important;
 }
 
-body.light-mode #historyFilterPanel .tick-card,
-body.light-mode #historyFilterPanel .select-card {
-    background: #f8fafc !important;
-    border: 1px solid #cbd5e1 !important;
-    color: #334155 !important;
+.filter-panel .export-btn {
+    background: #2f5c73 !important;
+    color: #ffffff !important;
+    border-radius: 4px !important;
+    border: none !important;
+    font-weight: 600 !important;
 }
 
-body.light-mode #historyFilterPanel input[type="datetime-local"] {
+body.light-mode .filter-panel .tick-card,
+body.light-mode .filter-panel .select-card {
+    background: #f8f9fa !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 4px !important;
+    color: #1e293b !important;
+}
+
+body.light-mode .filter-panel input[type="datetime-local"] {
     color-scheme: light;
 }
 
-body.light-mode #historyFilterPanel .select-card label {
+body.light-mode .filter-panel .select-card label {
     color: #64748b !important;
 }
 
-body.light-mode #historyFilterPanel .tick-card:has(input:checked) {
-    background: var(--accent-primary, #06b6d4) !important;
-    border-color: var(--accent-primary, #06b6d4) !important;
+body.light-mode .filter-panel .tick-card:has(input:checked) {
+    background: #417690 !important;
+    border-color: #417690 !important;
     color: #ffffff !important;
 }
 
-body.light-mode #historyFilterPanel .select-card select,
-body.light-mode #historyFilterPanel .select-card input {
+body.light-mode .filter-panel .select-card select,
+body.light-mode .filter-panel .select-card input {
     color: #0f172a !important;
 }
 
 .dashboard-device-selector {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
 }
 
 .dashboard-device-selector label {
-    font-size: 0.8rem;
+    font-size: 0.76rem;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--text-sub, #94a3b8);
+    letter-spacing: 0.05em;
+    color: #64748b;
 }
 
 .select-wrapper .landing-select {
-    padding: 8px 32px 8px 12px;
-    font-size: 0.9rem;
+    padding: 7px 30px 7px 10px;
+    font-size: 0.86rem;
     min-width: 180px;
-    background-color: var(--card-bg, rgba(30, 41, 59, 0.7));
+    background-color: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    color: #1e293b;
 }
 
 /* Wails-Style 2-Column Split Hero */
@@ -1612,6 +1655,127 @@ body.light-mode .landing-kbd {
 }
 
 @media (max-width: 768px) {
+    .native-topbar,
+    .ems-main:has(#dashboardView:not([style*="display: none"])) .native-topbar {
+        padding: 10px 14px !important;
+        gap: 10px !important;
+        margin: 0 !important;
+    }
+
+    .native-topbar-left,
+    .ems-main:has(#dashboardView:not([style*="display: none"])) .native-topbar-left {
+        justify-content: flex-start;
+        width: 100%;
+        gap: 10px;
+    }
+
+    .native-topbar-right {
+        justify-content: space-between;
+        width: 100%;
+        gap: 8px;
+    }
+
+    .ems-main:has(#dashboardView:not([style*="display: none"])) .native-titles {
+        text-align: left;
+    }
+
+    .ems-main:has(#dashboardView:not([style*="display: none"])) .native-titles h1 {
+        font-size: 1.05rem;
+    }
+
+    body.light-mode .dashboard-centered-layout,
+    .dashboard-centered-layout {
+        padding: 16px 12px 40px;
+    }
+
+    .dashboard-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+    }
+
+    .dashboard-tabs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        width: 100%;
+    }
+
+    .filter-panel {
+        padding: 0;
+    }
+
+    .filter-panel .select-container {
+        display: grid !important;
+        grid-template-columns: 1fr;
+        gap: 10px;
+        width: 100%;
+        max-width: 100%;
+        overflow-x: visible;
+        padding: 12px !important;
+        border-radius: 0;
+    }
+
+    .filter-panel .tick-card,
+    .filter-panel .select-card,
+    .filter-panel .submit-btn {
+        width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
+    }
+
+    .filter-panel .select-card select,
+    .filter-panel .select-card input {
+        width: 100%;
+        font-size: 16px;
+    }
+
+    .plant-live-panel .cards,
+    #dashboardView .cards,
+    #cardsContainer:has(> .meter-section) {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+    }
+
+    #dashboardView .meter-section > .cards:has(> .card-container:only-child) {
+        grid-template-columns: 1fr !important;
+    }
+
+    body.light-mode #dashboardView .card-container {
+        max-width: 100%;
+        min-width: 0;
+    }
+
+    body.light-mode #dashboardView .card-container .title-card {
+        padding: 8px 10px;
+        flex-wrap: wrap;
+        gap: 4px;
+    }
+
+    body.light-mode #dashboardView .card-container .title-card p {
+        font-size: 10.5px;
+    }
+
+    body.light-mode #dashboardView .card-container .card-content {
+        padding: 12px 10px;
+        gap: 6px;
+    }
+
+    body.light-mode #dashboardView .card-container .card-content .title {
+        font-size: 12px;
+    }
+
+    body.light-mode #dashboardView .card-container .card-content .plain :nth-child(1) {
+        font-size: 20px;
+    }
+
+    body.light-mode #dashboardView .card-container .card-content .plain :nth-child(2) {
+        font-size: 11px;
+    }
+
+    body.light-mode #dashboardView .card-container .card-content .description {
+        font-size: 10.5px;
+    }
+
     .gauge-container { height: 190px; }
     .lcd-display { font-size: 0.98rem; }
 }
@@ -1620,4 +1784,72 @@ body.light-mode .landing-kbd {
     .gauge-wrapper { padding: 10px; }
     .gauge-container { height: 180px; }
     .lcd-display { font-size: 0.92rem; }
+}
+
+/* ── Django Admin Meter Cards (#dashboardView) ────────────────────────────── */
+body.light-mode #dashboardView .card-container {
+    background: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    border-top: 3px solid #417690 !important;
+    border-radius: 6px !important;
+    padding: 0 !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06) !important;
+    backdrop-filter: none !important;
+    overflow: hidden;
+}
+
+body.light-mode #dashboardView .card-container:hover {
+    transform: translateY(-2px);
+    background: #ffffff !important;
+    border-color: #94a3b8 !important;
+    border-top-color: #2f5c73 !important;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08) !important;
+}
+
+body.light-mode #dashboardView .card-container .title-card {
+    background: #f8f9fa;
+    border-bottom: 1px solid #e2e8f0;
+    padding: 10px 16px;
+    color: #1e293b;
+    opacity: 1;
+}
+
+body.light-mode #dashboardView .card-container .card-content {
+    background: #ffffff !important;
+    border-radius: 0 !important;
+    padding: 16px;
+    color: #475569;
+}
+
+body.light-mode #dashboardView .card-container .card-content .title {
+    color: #1e293b;
+}
+
+body.light-mode #dashboardView .card-container .card-content .plain :nth-child(1) {
+    color: #0f172a;
+}
+
+body.light-mode #dashboardView .card-container.error-status {
+    background: #ffffff !important;
+    border: 1px solid #fecaca !important;
+    border-top: 3px solid #dc2626 !important;
+    animation: none !important;
+}
+
+body.light-mode #dashboardView .card-container.error-status .title-card {
+    background: #fef2f2;
+    border-bottom: 1px solid #fecaca;
+    color: #991b1b;
+}
+
+body.light-mode #dashboardView .card-container.error-status .card-content {
+    background: #ffffff !important;
+    color: #7f1d1d;
+}
+
+body.light-mode #dashboardView .card-container.error-status .card-content .title,
+body.light-mode #dashboardView .card-container.error-status .card-content .plain :nth-child(1),
+body.light-mode #dashboardView .card-container.error-status .card-content .plain :nth-child(2),
+body.light-mode #dashboardView .card-container.error-status .card-content .description {
+    color: #991b1b;
 }

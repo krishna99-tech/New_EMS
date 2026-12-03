@@ -243,6 +243,14 @@ async function loadGroupMeta() {
         renderGroupIndexBar(groups);
         if (currentGroupMeta && groupTitle) {
             groupTitle.textContent = `Group: ${currentGroupMeta.name}`;
+            const topTitle = document.getElementById("dashboardTitle");
+            if (topTitle) topTitle.textContent = `${currentGroupMeta.name} Dashboard`;
+            const topSub = document.getElementById("pageSubtitle");
+            if (topSub) {
+                topSub.textContent = currentGroupMeta.location_name
+                    ? `📍 ${currentGroupMeta.location_name.toUpperCase()} • LIVE MONITORING & HISTORICAL ANALYSIS`
+                    : "LIVE MONITORING & HISTORICAL ANALYSIS";
+            }
             const bc = document.getElementById("breadcrumb-current");
             if (bc) bc.textContent = currentGroupMeta.name;
 
@@ -456,30 +464,6 @@ function renderHistorySummary(data) {
                 <div class="gdash-kpi-label">Total Consumption</div>
                 <div class="gdash-kpi-value">${totalKwh.toFixed(2)}</div>
                 <div class="gdash-kpi-unit">kWh for period</div>
-            </div>
-        </div>
-        <div class="gdash-kpi-card">
-            <div class="gdash-kpi-icon orange">📅</div>
-            <div class="gdash-kpi-body">
-                <div class="gdash-kpi-label">Periods</div>
-                <div class="gdash-kpi-value">${barCount || 1}</div>
-                <div class="gdash-kpi-unit">${modeLabel}</div>
-            </div>
-        </div>
-        <div class="gdash-kpi-card">
-            <div class="gdash-kpi-icon green">📈</div>
-            <div class="gdash-kpi-body">
-                <div class="gdash-kpi-label">Avg per Period</div>
-                <div class="gdash-kpi-value">${avgKwh.toFixed(2)}</div>
-                <div class="gdash-kpi-unit">kWh average</div>
-            </div>
-        </div>
-        <div class="gdash-kpi-card">
-            <div class="gdash-kpi-icon purple">🏆</div>
-            <div class="gdash-kpi-body">
-                <div class="gdash-kpi-label">Peak Period</div>
-                <div class="gdash-kpi-value">${peakVal.toFixed(2)}</div>
-                <div class="gdash-kpi-unit">${peakLabel}</div>
             </div>
         </div>
     `;

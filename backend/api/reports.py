@@ -191,12 +191,11 @@ class ChartPdfRequest(BaseModel):
     data_points: List[ChartDataPoint]
 
 @router.post("/api/reports/download_group_chart_pdf")
-def download_group_chart_pdf(request: Request, payload: ChartPdfRequest):
+def download_group_chart_pdf(payload: ChartPdfRequest):
     """
     Accepts a base64 encoded chart image and data points,
     and returns a beautifully formatted PDF report.
     """
-    require_login(request)
 
     # Decode base64 image
     img_data = payload.chart_image.split(",")[1] if "," in payload.chart_image else payload.chart_image

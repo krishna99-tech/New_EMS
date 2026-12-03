@@ -8,7 +8,7 @@
 {% block page_subtitle %}Live monitoring &amp; shift analysis{% endblock %}
 
 {% block app_head %}
-<link rel="stylesheet" href="{{ url_for('static', path='css/plant-dashboard.css') }}?v=46">
+<link rel="stylesheet" href="{{ url_for('static', path='css/plant-dashboard.css') }}?v=59">
 {% endblock %}
 
 {% block app_content %}
@@ -42,6 +42,15 @@
                         </label>
                         <select id="plantSelect" class="landing-select" aria-label="Select Manufacturing Plant">
                             <option value="">Choose a plant...</option>
+                        </select>
+                    </div>
+                    <div class="landing-plant-selector" id="groupLandingContainer" style="display: none;">
+                        <label class="landing-selector-label" for="groupLandingSelect">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
+                            Select Meter Group
+                        </label>
+                        <select id="groupLandingSelect" class="landing-select" aria-label="Select Meter Group">
+                            <option value="">Choose a group...</option>
                         </select>
                     </div>
                 </div>
@@ -204,5 +213,5 @@
 
 {% block app_scripts %}
 <script src="{{ url_for('static', path='js/vendor/chart.min.js') }}"></script>
-<script src="{{ url_for('static', path='js/plant-dashboard.js') }}?v=116"></script>
+<script src="{{ url_for('static', path='js/plant-dashboard.js') }}?v=120"></script>
 {% endblock %}

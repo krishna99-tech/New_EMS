@@ -151,8 +151,7 @@ def delete_meter_config(config_id: int, request: Request):
 # /admin/groups page removed — groups are managed via the Groups tab in /admin
 
 @router.get("/api/meter_groups")
-def get_meter_groups(request: Request, group_id: str = None, priority: str = None):
-    require_login(request)
+def get_meter_groups(group_id: str = None, priority: str = None):
     parsed_gid = None
     if group_id and group_id != "all":
         try:
@@ -173,7 +172,30 @@ async def create_meter_group(request: Request):
             location_id = int(location_id)
         except ValueError:
             location_id = None
-    return group_service.create_group(name, location_id)
+    raw_members = data.get("members") or []
+    members = [
+        (m.get("plant"), m.get("meter_id"))
+        for m in raw_members
+        if isinstance(m, dict) and m.get("plant") and m.get("meter_id") is not None
+    ]
+    return group_service.create_group(name, location_id, members=members)
+
+
+@router.put("/api/meter_groups/{group_id}")
+async def update_meter_group_route(group_id: int, request: Request):
+    require_login(request)
+    data = await request.json()
+    name = data.get("name", "").strip()
+    has_loc = "location_id" in data
+    location_id = data.get("location_id")
+    if location_id:
+        try:
+            location_id = int(location_id)
+        except ValueError:
+            location_id = None
+    else:
+        location_id = None
+    return group_service.rename_group(group_id, name, location_id=location_id, update_location=has_loc)
 
 
 @router.delete("/api/meter_groups/{group_id}")
@@ -206,6 +228,19 @@ async def add_meter_group_member(group_id: int, request: Request):
         raise HTTPException(status_code=400, detail="Plant and meter_id are required")
         
     return group_service.add_group_member(group_id, plant, meter_id)
+
+
+@router.put("/api/meter_groups/{group_id}/members")
+async def sync_meter_group_members(group_id: int, request: Request):
+    require_login(request)
+    data = await request.json()
+    raw_members = data.get("members") or []
+    members = [
+        (m.get("plant"), m.get("meter_id"))
+        for m in raw_members
+        if isinstance(m, dict) and m.get("plant") and m.get("meter_id") is not None
+    ]
+    return group_service.set_group_members(group_id, members)
 
 
 @router.delete("/api/meter_groups/{group_id}/members/{member_id}")

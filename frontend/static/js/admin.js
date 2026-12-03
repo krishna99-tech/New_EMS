@@ -278,11 +278,11 @@ function updateAdminStats(plants, devices, heartbeats) {
     const elMeters = document.getElementById("statMeters");
     const elDevices = document.getElementById("statDevices");
     const elOnline = document.getElementById("statOnline");
-    if (!elPlants) return;
     if (elPlants) elPlants.textContent = plants?.length ?? 0;
     if (elMeters) elMeters.textContent = devices?.length ?? 0;
     if (elDevices) elDevices.textContent = heartbeats?.length ?? 0;
     if (elOnline) elOnline.textContent = (heartbeats || []).filter(h => h.online).length;
+    renderQuickSetupGuide();
 }
 
 function updateGroupStats() {
@@ -290,6 +290,73 @@ function updateGroupStats() {
     const elMembers = document.getElementById("statMemberCount");
     if (elGroups) elGroups.textContent = globalMeterGroups.length;
     if (elMembers) elMembers.textContent = globalMeterGroups.reduce((s, g) => s + (g.members?.length || 0), 0);
+    renderQuickSetupGuide();
+}
+
+function renderQuickSetupGuide() {
+    const guide = document.getElementById("quickSetupGuide");
+    if (!guide) return;
+    if (localStorage.getItem("ems_hide_setup_guide") === "1") {
+        guide.style.display = "none";
+        return;
+    }
+
+    const hbCount = (window.globalHeartbeats || []).length;
+    const configuredGateways = (window.globalHeartbeats || []).filter(h => h.is_configured).length;
+    const plantCount = (globalPlants || []).length;
+    const meterCount = (globalDevices || []).length;
+    const readyGroups = (allMeterGroupsSnapshot.length > 0 ? allMeterGroupsSnapshot : globalMeterGroups)
+        .filter(g => (g.members || []).length > 0).length;
+
+    const steps = [
+        {
+            num: 1,
+            title: "Connect Gateway",
+            sub: hbCount > 0 ? `${configuredGateways}/${hbCount} registered` : "Power on ESP32",
+            done: configuredGateways > 0,
+            action: "if(typeof switchModel==='function') switchModel('devices', 'Discovered Devices')"
+        },
+        {
+            num: 2,
+            title: "Assign to Plant",
+            sub: plantCount > 0 ? `${plantCount} plant${plantCount === 1 ? '' : 's'} ready` : "Create a plant",
+            done: plantCount > 0,
+            action: "if(typeof switchModel==='function') switchModel('plants', 'Plants')"
+        },
+        {
+            num: 3,
+            title: "Name Meters",
+            sub: meterCount > 0 ? `${meterCount} meter${meterCount === 1 ? '' : 's'} configured` : "Auto or manual",
+            done: meterCount > 0,
+            action: "if(typeof switchModel==='function') switchModel('plants', 'Plants')"
+        },
+        {
+            num: 4,
+            title: "Group Meters",
+            sub: readyGroups > 0 ? `${readyGroups} group${readyGroups === 1 ? '' : 's'} active` : "Optional rollups",
+            done: readyGroups > 0,
+            action: "if(typeof switchModel==='function') switchModel('groups', 'Meter Groups')"
+        }
+    ];
+
+    guide.style.display = "block";
+    guide.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; flex-wrap:wrap;">
+            <strong style="font-size:0.84rem; color:var(--dj-text);">Quick Setup Flow</strong>
+            <button type="button" onclick="localStorage.setItem('ems_hide_setup_guide','1'); document.getElementById('quickSetupGuide').style.display='none';" style="background:none; border:none; color:var(--dj-text-sub); font-size:0.78rem; cursor:pointer;">Hide</button>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:8px;">
+            ${steps.map(s => `
+                <button type="button" onclick="${s.action}" style="text-align:left; padding:8px 10px; border-radius:4px; border:1px solid ${s.done ? 'rgba(22,163,74,0.35)' : 'var(--dj-border)'}; background:${s.done ? 'rgba(22,163,74,0.06)' : 'var(--dj-bg-sub)'}; cursor:pointer; display:flex; align-items:center; gap:8px;">
+                    <span style="width:22px; height:22px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-size:0.75rem; font-weight:700; flex-shrink:0; background:${s.done ? '#16a34a' : 'var(--dj-header-bg, #417690)'}; color:#fff;">${s.done ? '✓' : s.num}</span>
+                    <span style="min-width:0;">
+                        <div style="font-size:0.8rem; font-weight:700; color:var(--dj-text);">${s.title}</div>
+                        <div style="font-size:0.72rem; color:var(--dj-text-sub); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${s.sub}</div>
+                    </span>
+                </button>
+            `).join("")}
+        </div>
+    `;
 }
 
 // ── Register Device Modal ──────────────────────────────────────────────────────
@@ -1779,7 +1846,7 @@ function getGroupPriority(g) {
     if (memberCount === 0) {
         return {
             key: "needs_meters",
-            label: "Needs Meters",
+            label: "Empty",
             color: "#d97706",
             bg: "rgba(217, 119, 6, 0.12)",
             rank: 1,
@@ -1796,7 +1863,7 @@ function getGroupPriority(g) {
     }
     return {
         key: "active",
-        label: "Active",
+        label: "Ready",
         color: "#16a34a",
         bg: "rgba(22, 163, 74, 0.12)",
         rank: 3,
@@ -1814,8 +1881,8 @@ function renderGroupPriorityStrip() {
 
     const kpis = [
         { label: "Total Groups", value: total, color: "var(--dj-header-bg, #417690)" },
-        { label: "Active & Ready", value: activeCount, color: "#16a34a" },
-        { label: "Needs Meters", value: needsMeters, color: needsMeters > 0 ? "#d97706" : "var(--dj-text-sub)" },
+        { label: "Ready", value: activeCount, color: "#16a34a" },
+        { label: "Empty Groups", value: needsMeters, color: needsMeters > 0 ? "#d97706" : "var(--dj-text-sub)" },
         { label: "Linked Meters", value: totalMembers, color: "#0284c7" },
     ];
     strip.innerHTML = kpis.map(k => `
@@ -1869,7 +1936,7 @@ function renderMeterGroups() {
         // Meter table rows
         let tableRows = "";
         if (g.members.length === 0) {
-            tableRows = `<tr><td colspan="4" class="psc-empty-row">No meters assigned yet. Use <strong>Actions ▾ → + Add Meter</strong>.</td></tr>`;
+            tableRows = `<tr><td colspan="4" class="psc-empty-row">No meters assigned yet. Click <strong>Edit Meters</strong> above to pick meters.</td></tr>`;
         } else {
             tableRows = g.members.map(m => `
                 <tr class="admin-table-row">
@@ -1918,7 +1985,11 @@ function renderMeterGroups() {
                         <span>${g.name}</span>
                         <span class="psc-panel-count">${g.members.length} meter${g.members.length !== 1 ? "s" : ""}</span>
                     </div>
-                    <div class="psc-panel-btns">
+                    <div class="psc-panel-btns" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                        <a href="/group_dashboards?group=${g.id}" class="action-btn" style="padding:6px 12px; background:var(--dj-header-bg, #417690); color:#fff; border:none; border-radius:4px; text-decoration:none; font-size:0.8rem; font-weight:600;">Open Dashboard</a>
+                        ${window.userRole === 'admin' ? `
+                        <button type="button" class="action-btn" onclick="openAddGroupMemberModal(${g.id}, ${JSON.stringify(g.name).replace(/"/g, '&quot;')})" style="padding:6px 12px; background:var(--dj-bg-sub); color:var(--dj-text); border:1px solid var(--dj-border); border-radius:4px; font-size:0.8rem; font-weight:600;">Edit Meters / Rename</button>
+                        ` : ''}
                         <div class="action-dropdown">
                             <button class="action-dropdown-btn">Actions ▾</button>
                             <div class="action-dropdown-content action-card-menu">
@@ -1934,8 +2005,8 @@ function renderMeterGroups() {
                                 <button class="action-card-item" onclick="openAddGroupMemberModal(${g.id}, ${JSON.stringify(g.name).replace(/"/g, '&quot;')})">
                                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                                     <span class="action-card-item-text">
-                                        <strong>Add Meter</strong>
-                                        <small>Assign meter to group</small>
+                                        <strong>Edit Meters &amp; Name</strong>
+                                        <small>Multi-select checklist</small>
                                     </span>
                                 </button>
                                 <button class="action-card-item" onclick="openUpdateLocationModal('group', ${g.id}, ${g.location_id || 'null'})">
@@ -2010,10 +2081,154 @@ window.collapseGroupCard = function(safeId) {
     if (chevron) chevron.style.transform = "";
 };
 
+function renderMeterChecklist(containerId, countId, preselectedKeys = new Set()) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+
+    const meters = globalDevices || [];
+    if (meters.length === 0) {
+        container.innerHTML = `<div style="padding: 16px; color: var(--dj-text-sub); font-size: 0.84rem; text-align: center;">No meters configured yet. Register a gateway and plant first.</div>`;
+        updateChecklistCount(containerId, countId);
+        return;
+    }
+
+    const byPlant = {};
+    meters.forEach(d => {
+        if (!byPlant[d.plant]) byPlant[d.plant] = [];
+        byPlant[d.plant].push(d);
+    });
+
+    container.innerHTML = Object.keys(byPlant).sort().map((plant, idx) => {
+        const plantDetail = (globalPlantsDetailed || []).find(p => p.name === plant);
+        const locName = plantDetail?.location_name || "Unassigned";
+        const plantMeters = byPlant[plant];
+        const allChecked = plantMeters.every(d => preselectedKeys.has(`${d.plant}::${d.meter_id}`));
+        const safePlant = plant.replace(/"/g, '&quot;');
+        const bodyId = `${containerId}_body_${idx}`;
+        const arrowId = `${containerId}_arrow_${idx}`;
+
+        return `
+            <div class="grp-plant-block" data-plant="${safePlant}" style="border-bottom: 1px solid var(--dj-border);">
+                <div style="display: flex; align-items: center; justify-content: space-between; padding: 9px 14px; background: var(--dj-bg-sub); border-bottom: 1px solid var(--dj-border); gap: 10px;">
+                    <button type="button" onclick="const el=document.getElementById('${bodyId}'); const ar=document.getElementById('${arrowId}'); const open=el.style.display==='none'; el.style.display=open?'block':'none'; if(ar) ar.textContent=open?'▾':'▸';" style="background:none; border:none; padding:0; display:flex; align-items:center; gap:8px; cursor:pointer; font-size:0.86rem; font-weight:700; color:var(--dj-text); text-align:left; flex:1;">
+                        <span id="${arrowId}" class="grp-plant-arrow" style="color:var(--dj-header-bg, #417690); width:12px;">▸</span>
+                        <span>🏭 ${plant}</span>
+                        <span style="font-weight:500; color:var(--dj-text-sub); font-size:0.78rem;">📍 ${locName} (${plantMeters.length})</span>
+                    </button>
+                    <label style="display:flex; align-items:center; gap:6px; font-size:0.78rem; font-weight:600; color:var(--dj-header-bg, #417690); cursor:pointer; white-space:nowrap; margin:0;">
+                        <input type="checkbox" ${allChecked ? 'checked' : ''} onchange="togglePlantChecklist('${containerId}', '${countId}', ${JSON.stringify(plant).replace(/"/g, '&quot;')}, this.checked)">
+                        <span>Select all</span>
+                    </label>
+                </div>
+                <div id="${bodyId}" class="grp-plant-body" style="display: none;">
+                    <table style="width: 100%; border-collapse: collapse; font-size: 0.83rem;">
+                        <thead>
+                            <tr style="background: rgba(0,0,0,0.02); border-bottom: 1px solid var(--dj-border); color: var(--dj-text-sub); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em;">
+                                <th style="width: 38px; padding: 6px 12px; text-align: center;">Pick</th>
+                                <th style="padding: 6px 10px; text-align: left;">Meter Name</th>
+                                <th style="padding: 6px 10px; text-align: left; width: 70px;">ID</th>
+                                <th style="padding: 6px 12px; text-align: right; width: 95px;">Type</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${plantMeters.map(d => {
+                                const key = `${d.plant}::${d.meter_id}`;
+                                const checked = preselectedKeys.has(key);
+                                const mName = d.name || ('Meter ' + d.meter_id);
+                                const isInc = d.type === 'incomer';
+                                const typeBadge = isInc
+                                    ? '<span style="padding:2px 8px; border-radius:4px; font-size:0.72rem; font-weight:700; background:rgba(65,118,144,0.12); color:var(--dj-header-bg,#417690);">Incomer</span>'
+                                    : '<span style="padding:2px 8px; border-radius:4px; font-size:0.72rem; font-weight:600; background:var(--dj-bg-sub); color:var(--dj-text-sub); border:1px solid var(--dj-border);">Submeter</span>';
+                                const searchStr = `${plant} ${locName} ${mName} ${d.meter_id} ${d.type || ''}`.toLowerCase();
+                                return `
+                                    <tr class="grp-meter-item" data-search="${searchStr.replace(/"/g, '&quot;')}" onclick="if(event.target.type!=='checkbox'){const cb=this.querySelector('.grp-meter-cb'); cb.checked=!cb.checked; cb.dispatchEvent(new Event('change'));}" style="border-bottom: 1px solid var(--dj-border); cursor: pointer; background: ${checked ? 'rgba(65,118,144,0.06)' : 'transparent'};">
+                                        <td style="padding: 8px 12px; text-align: center;">
+                                            <input type="checkbox" class="grp-meter-cb" data-plant="${safePlant}" data-meter-id="${d.meter_id}" ${checked ? 'checked' : ''} onchange="this.closest('tr').style.background=this.checked?'rgba(65,118,144,0.06)':'transparent'; updateChecklistCount('${containerId}', '${countId}')">
+                                        </td>
+                                        <td style="padding: 8px 10px; font-weight: 600; color: var(--dj-text);">${mName}</td>
+                                        <td style="padding: 8px 10px; font-family: monospace; color: var(--dj-text-sub);">#${d.meter_id}</td>
+                                        <td style="padding: 8px 12px; text-align: right;">${typeBadge}</td>
+                                    </tr>
+                                `;
+                            }).join("")}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        `;
+    }).join("");
+
+    updateChecklistCount(containerId, countId);
+}
+
+window.togglePlantChecklist = function(containerId, countId, plantName, checked) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+    container.querySelectorAll(".grp-meter-cb").forEach(cb => {
+        if (cb.getAttribute("data-plant") === plantName) cb.checked = checked;
+    });
+    updateChecklistCount(containerId, countId);
+};
+
+window.updateChecklistCount = function(containerId, countId) {
+    const container = document.getElementById(containerId);
+    const countEl = document.getElementById(countId);
+    if (!container || !countEl) return;
+    const total = container.querySelectorAll(".grp-meter-cb:checked").length;
+    countEl.textContent = `${total} selected`;
+};
+
+window.filterChecklist = function(containerId, query) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+    const q = (query || "").trim().toLowerCase();
+    container.querySelectorAll(".grp-plant-block").forEach(block => {
+        let visibleInBlock = 0;
+        block.querySelectorAll(".grp-meter-item").forEach(item => {
+            const hay = item.getAttribute("data-search") || "";
+            const match = !q || hay.includes(q);
+            item.style.display = match ? "table-row" : "none";
+            if (match) visibleInBlock++;
+        });
+        block.style.display = visibleInBlock > 0 ? "block" : "none";
+        const body = block.querySelector(".grp-plant-body");
+        const arrow = block.querySelector(".grp-plant-arrow");
+        if (body) {
+            const shouldOpen = q.length > 0 && visibleInBlock > 0;
+            body.style.display = shouldOpen ? "block" : "none";
+            if (arrow) arrow.textContent = shouldOpen ? "▾" : "▸";
+        }
+    });
+};
+
+function getChecklistMembers(containerId) {
+    const container = document.getElementById(containerId);
+    if (!container) return [];
+    return Array.from(container.querySelectorAll(".grp-meter-cb:checked")).map(cb => ({
+        plant: cb.getAttribute("data-plant"),
+        meter_id: cb.getAttribute("data-meter-id")
+    }));
+}
+
+function inferLocationIdFromMembers(members) {
+    if (!members || members.length === 0 || !Array.isArray(globalPlantsDetailed)) return null;
+    const locIds = new Set();
+    members.forEach(m => {
+        const pd = globalPlantsDetailed.find(p => p.name === m.plant);
+        if (pd && pd.location_id) locIds.add(pd.location_id);
+    });
+    return locIds.size === 1 ? Array.from(locIds)[0] : null;
+}
+
 window.openCreateGroupModal = function() {
     document.getElementById("createGroupModal").style.display = "flex";
     document.getElementById("newGroupName").value = "";
+    const locSel = document.getElementById("newGroupLocation");
+    if (locSel) locSel.value = "";
+    const searchEl = document.getElementById("createGroupMeterSearch");
+    if (searchEl) searchEl.value = "";
     document.getElementById("groupError").style.display = "none";
+    renderMeterChecklist("createGroupMeterChecklist", "createGroupSelectedCount", new Set());
 };
 
 window.closeCreateGroupModal = function() {
@@ -2022,9 +2237,10 @@ window.closeCreateGroupModal = function() {
 
 document.getElementById("createGroupForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const name = document.getElementById("newGroupName").value;
-    const locId = document.getElementById("newGroupLocation") ? document.getElementById("newGroupLocation").value : "";
+    const name = document.getElementById("newGroupName").value.trim();
+    const locIdRaw = document.getElementById("newGroupLocation") ? document.getElementById("newGroupLocation").value : "";
     const err = document.getElementById("groupError");
+    const members = getChecklistMembers("createGroupMeterChecklist");
     
     if (window.globalMeterGroups && window.globalMeterGroups.find(g => g.name.toLowerCase() === name.toLowerCase())) {
         err.innerText = "A group with this name already exists.";
@@ -2032,8 +2248,13 @@ document.getElementById("createGroupForm")?.addEventListener("submit", async (e)
         return;
     }
     
-    const payload = { name: name };
-    if (locId) payload.location_id = parseInt(locId);
+    const payload = { name, members };
+    if (locIdRaw) {
+        payload.location_id = parseInt(locIdRaw);
+    } else {
+        const inferred = inferLocationIdFromMembers(members);
+        if (inferred) payload.location_id = inferred;
+    }
 
     try {
         const res = await fetch("/api/meter_groups", {
@@ -2043,7 +2264,7 @@ document.getElementById("createGroupForm")?.addEventListener("submit", async (e)
         });
         if (res.ok) {
             closeCreateGroupModal();
-            showToast("Group created successfully");
+            showToast(`Group "${name}" created (${members.length} meter${members.length === 1 ? '' : 's'})`);
             loadMeterGroups();
         } else {
             const data = await res.json();
@@ -2089,40 +2310,31 @@ window.openAddGroupMemberModal = function(groupId, groupName) {
     const modal = document.getElementById("addGroupMemberModal");
     if (!modal) return;
     document.getElementById("addMemberGroupId").value = groupId;
+    const grp = (allMeterGroupsSnapshot.length > 0 ? allMeterGroupsSnapshot : globalMeterGroups)
+        .find(g => String(g.id) === String(groupId));
+
     const badge = document.getElementById("addMemberGroupBadge");
     if (badge) {
-        badge.textContent = groupName ? `Group: ${groupName}` : "";
-        badge.style.color = "rgba(255, 255, 255, 0.9)";
+        badge.textContent = groupName ? `Editing: ${groupName}` : "";
     }
 
-    const plantSelect = document.getElementById("addMemberPlant");
-    plantSelect.innerHTML = '<option value="" disabled selected>Select a Plant...</option>';
-    if (Array.isArray(globalPlantsDetailed) && globalPlantsDetailed.length > 0) {
-        const byLoc = {};
-        globalPlantsDetailed.forEach(p => {
-            const loc = p.location_name || "Unassigned";
-            if (!byLoc[loc]) byLoc[loc] = [];
-            byLoc[loc].push(p);
+    const nameInput = document.getElementById("editGroupName");
+    if (nameInput) nameInput.value = grp?.name || groupName || "";
+
+    const locSelect = document.getElementById("editGroupLocation");
+    if (locSelect) {
+        locSelect.innerHTML = '<option value="">Auto-detect / Unassigned</option>';
+        (globalLocations || []).forEach(loc => {
+            locSelect.innerHTML += `<option value="${loc.id}">${loc.name}</option>`;
         });
-        Object.keys(byLoc).sort().forEach(loc => {
-            const og = document.createElement("optgroup");
-            og.label = `📍 ${loc}`;
-            byLoc[loc].forEach(p => {
-                const opt = document.createElement("option");
-                opt.value = p.name;
-                opt.textContent = `${p.name} — ${loc}`;
-                og.appendChild(opt);
-            });
-            plantSelect.appendChild(og);
-        });
-    } else {
-        (globalPlants || []).forEach(p => {
-            plantSelect.innerHTML += `<option value="${p}">${p}</option>`;
-        });
+        locSelect.value = grp?.location_id ? String(grp.location_id) : "";
     }
 
-    const meterSelect = document.getElementById("addMemberMeter");
-    meterSelect.innerHTML = '<option value="" disabled selected>Select Plant first...</option>';
+    const searchEl = document.getElementById("editGroupMeterSearch");
+    if (searchEl) searchEl.value = "";
+
+    const preselected = new Set((grp?.members || []).map(m => `${m.plant}::${m.meter_id}`));
+    renderMeterChecklist("editGroupMeterChecklist", "editGroupSelectedCount", preselected);
 
     const err = document.getElementById("addMemberError");
     if (err) err.style.display = "none";
@@ -2135,46 +2347,48 @@ window.closeAddGroupMemberModal = function() {
     if (modal) modal.style.display = "none";
 };
 
-window.populateAddMemberMeterSelect = function() {
-    const plant = document.getElementById("addMemberPlant").value;
-    const meterSelect = document.getElementById("addMemberMeter");
-    meterSelect.innerHTML = '<option value="" disabled selected>Select a Meter...</option>';
-
-    (globalDevices || []).filter(d => d.plant === plant).forEach(d => {
-        meterSelect.innerHTML += `<option value="${d.meter_id}">${d.name} (ID: ${d.meter_id})</option>`;
-    });
-};
-
 document.getElementById("addGroupMemberForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const groupId = document.getElementById("addMemberGroupId").value;
-    const plant = document.getElementById("addMemberPlant").value;
-    const meter_id = document.getElementById("addMemberMeter").value;
+    const newName = (document.getElementById("editGroupName")?.value || "").trim();
+    const locVal = document.getElementById("editGroupLocation")?.value || "";
+    const members = getChecklistMembers("editGroupMeterChecklist");
     const err = document.getElementById("addMemberError");
 
-    if (!plant || !meter_id) {
-        err.textContent = "Please select both a plant and a meter.";
+    if (!newName) {
+        err.textContent = "Group name is required.";
         err.style.display = "block";
         return;
     }
 
+    const resolvedLocId = locVal ? parseInt(locVal) : inferLocationIdFromMembers(members);
+
     try {
-        const res = await fetch(`/api/meter_groups/${groupId}/members`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ plant, meter_id })
-        });
-        if (res.ok) {
-            closeAddGroupMemberModal();
-            showToast("Meter added to group");
-            loadMeterGroups();
-        } else {
-            const data = await res.json();
-            err.textContent = data.detail || "Failed to add member";
-            err.style.display = "block";
+        const [metaRes, memRes] = await Promise.all([
+            fetch(`/api/meter_groups/${groupId}`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ name: newName, location_id: resolvedLocId })
+            }),
+            fetch(`/api/meter_groups/${groupId}/members`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ members })
+            })
+        ]);
+        if (!metaRes.ok) {
+            const data = await metaRes.json();
+            throw new Error(data.detail || "Failed to update group details");
         }
+        if (!memRes.ok) {
+            const data = await memRes.json();
+            throw new Error(data.detail || "Failed to update group members");
+        }
+        closeAddGroupMemberModal();
+        showToast(`Saved "${newName}" (${members.length} meter${members.length === 1 ? '' : 's'})`);
+        loadMeterGroups();
     } catch (error) {
-        err.textContent = "Network error";
+        err.textContent = error.message || "Network error";
         err.style.display = "block";
     }
 });

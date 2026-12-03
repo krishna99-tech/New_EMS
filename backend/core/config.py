@@ -56,7 +56,8 @@ ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "password123")
 SESSION_SECRET = os.environ.get("SESSION_SECRET", "d350bf03cf87c736e4ec666a83615b6e9235987dfb716e3765fc0b2de71c27be")
 
 # ── Live-status threshold ──────────────────────────────────────────────────────
-OFFLINE_THRESHOLD_SECONDS = int(os.environ.get("OFFLINE_THRESHOLD_SECONDS", 300))
+# Seconds without a heartbeat/telemetry before a device or meter is marked offline (3x 30s heartbeat)
+OFFLINE_THRESHOLD_SECONDS = int(os.environ.get("OFFLINE_THRESHOLD_SECONDS", 90))
 
 # ── App & UDP ports ────────────────────────────────────────────────────────────
 APP_PORT = int(os.environ.get("APP_PORT", 10012))

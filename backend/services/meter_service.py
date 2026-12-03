@@ -1,4 +1,5 @@
 from datetime import datetime
+from core.config import OFFLINE_THRESHOLD_SECONDS
 from core.database import get_db_connection, get_dict_cursor, db_write_lock
 from core.helpers import get_all_meters, compute_live_status
 
@@ -124,7 +125,14 @@ def process_reading(payload: dict, ip_addr: str):
             )
 
             for meter in meters_list:
-                meter_id = str(meter.get("id"))
+                if not isinstance(meter, dict):
+                    continue
+                raw_id = meter.get("id")
+                try:
+                    parsed_meter_id = int(raw_id)
+                except (TypeError, ValueError):
+                    continue
+                meter_id = str(parsed_meter_id)
                 config = meter_cfgs.get(meter_id, {})
                 meter_name = config.get("name", f"Meter {meter_id}")
                 meter_type = config.get("type", "submeter")
@@ -151,7 +159,7 @@ def process_reading(payload: dict, ip_addr: str):
                         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                         """,
                         (
-                            plant, meter.get("id"), meter_name, meter_type, meter.get("status"),
+                            plant, parsed_meter_id, meter_name, meter_type, meter.get("status"),
                             meter.get("freq"), meter.get("volt"), meter.get("curr"), meter.get("pf"),
                             meter.get("kw"), meter.get("kva"), meter.get("kwh"),
                             meter.get("line_voltage"), meter.get("line_to_line_voltage"),
@@ -171,7 +179,7 @@ def process_reading(payload: dict, ip_addr: str):
                         INSERT INTO meter_data (plant, meter_id, meter_name, meter_type, status, kwh, timestamp, is_offline)
                         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                         """,
-                        (plant, meter.get("id"), meter_name, meter_type, meter.get("status"), meter.get("kwh"), row_ts, 1 if is_offline else 0),
+                        (plant, parsed_meter_id, meter_name, meter_type, meter.get("status"), meter.get("kwh"), row_ts, 1 if is_offline else 0),
                     )
 
             conn.commit()
@@ -300,7 +308,7 @@ def get_plant_connection_status(plant: str, rows: list = None, conn=None) -> dic
         if dev_row.get("seconds_ago") is not None:
             seconds_ago = max(0, round(float(dev_row["seconds_ago"])))
 
-    gateway_online = seconds_ago is not None and seconds_ago <= 130
+    gateway_online = seconds_ago is not None and seconds_ago <= OFFLINE_THRESHOLD_SECONDS
     meters_ok = sum(1 for r in (rows or []) if r.get("status") == "OK")
 
     if meters_ok > 0:

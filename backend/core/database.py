@@ -341,7 +341,7 @@ def _init_db_impl():
                 kw,
                 kwh,
                 timestamp,
-                ROW_NUMBER() OVER (PARTITION BY plant, meter_id ORDER BY timestamp DESC) AS rn
+                ROW_NUMBER() OVER (PARTITION BY plant, meter_id ORDER BY timestamp DESC, id DESC) AS rn
             FROM meter_data
         )
         SELECT

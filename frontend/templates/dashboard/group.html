@@ -1,11 +1,36 @@
-{% extends "layouts/admin.html" %}
+{% extends "layouts/app.html" %}
 {% from "partials/filter_bar.html" import render_filter_bar %}
-{% set active_page = 'group_dashboards' %}
+{% set active_nav = 'group_dashboards' %}
 
-{% block admin_head %}
-<link rel="stylesheet" href="{{ url_for('static', path='css/plant-dashboard.css') }}?v=46">
+{% block title %}Meter Group Dashboard | EMS{% endblock %}
+{% block page_title %}Meter Group Dashboard{% endblock %}
+{% block page_subtitle %}Live monitoring &amp; historical analysis{% endblock %}
+
+{% block app_head %}
+<link rel="stylesheet" href="{{ url_for('static', path='css/plant-dashboard.css') }}?v=59">
 <style>
-/* ── Group Dashboard Premium Styles ─────────────────────────── */
+/* ── Group Dashboard Styles ─────────────────────────── */
+.ems-content:has(> .group-dashboard-wrapper) {
+    max-width: 100% !important;
+    width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+}
+
+.group-dashboard-wrapper {
+    min-height: calc(100vh - 61px);
+    padding: 24px 28px 60px;
+    background-color: #bae6fd;
+    background-image:
+        radial-gradient(rgba(14, 116, 144, 0.12) 1px, transparent 1px),
+        linear-gradient(160deg, #e0f2fe 0%, #bae6fd 52%, #7dd3fc 100%);
+    background-size: 24px 24px, 100% 100%;
+}
+
+.group-dashboard-inner {
+    max-width: 1320px;
+    margin: 0 auto;
+}
 
 /* Page header card — clean Django Admin layout */
 .gdash-header {
@@ -114,48 +139,47 @@
 }
 
 .gdash-manage-btn:hover {
-    opacity: 0.9;
-}
-
-.gdash-manage-btn:hover {
-    background: rgba(255,255,255,0.3);
-    color: #fff;
+    background: var(--dj-header-bg-sub, #2f5c73);
+    color: #ffffff !important;
     text-decoration: none;
+    opacity: 0.95;
 }
 
 /* Tab bar */
 .gdash-tabs {
     display: flex;
-    gap: 4px;
-    padding: 4px;
-    background: var(--dj-bg-sub, #f1f5f9);
-    border-radius: 10px;
-    margin-bottom: 20px;
-    border: 1px solid var(--dj-border, #e2e8f0);
+    gap: 8px;
+    padding: 10px 14px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-top: 3px solid #417690;
+    border-radius: 6px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
     width: fit-content;
 }
 
 .gdash-tab {
-    padding: 8px 22px;
-    border-radius: 7px;
-    border: none;
-    background: transparent;
-    color: var(--dj-text-sub, #64748b);
+    padding: 8px 18px;
+    border-radius: 4px;
+    border: 1px solid #cbd5e1;
+    background: #f8f9fa;
+    color: #334155;
     font-size: 0.86rem;
     font-weight: 600;
     cursor: pointer;
-    transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+    transition: all 0.15s ease;
 }
 
 .gdash-tab.active {
-    background: var(--dj-bg, #fff);
-    color: var(--dj-header-bg, #417690);
-    box-shadow: 0 1px 6px rgba(0,0,0,0.1);
+    background: #417690;
+    border-color: #417690;
+    color: #ffffff;
 }
 
 .gdash-tab:hover:not(.active) {
-    background: rgba(255,255,255,0.6);
-    color: var(--dj-text, #1e293b);
+    background: #f1f5f9;
+    color: #0f172a;
 }
 
 /* KPI strip */
@@ -391,14 +415,9 @@
 </style>
 {% endblock %}
 
-{% block admin_content %}
+{% block app_content %}
 <div class="group-dashboard-wrapper">
-
-    <div class="django-breadcrumbs" style="padding: 10px; background: var(--dj-bg-sub); border: 1px solid var(--dj-border); font-size: 0.85rem; margin-bottom: 16px; border-radius: 4px; color: var(--dj-text-sub);">
-        <a href="/admin" style="color: var(--dj-link); text-decoration: none;">Home</a> &rsaquo;
-        <a href="/group_dashboards" style="color: var(--dj-link); text-decoration: none;">Group Dashboards</a> &rsaquo;
-        <span id="breadcrumb-current" style="color: var(--dj-text);">All Groups</span>
-    </div>
+<div class="group-dashboard-inner">
 
     <!-- ── Django Header Card ── -->
     <div class="gdash-header">
@@ -416,7 +435,10 @@
             <select id="groupSelect" class="gdash-group-select" aria-label="Select Meter Group">
                 <option value="" disabled selected>Loading groups...</option>
             </select>
-            <a href="/admin?view=groups" class="gdash-manage-btn">⚙ Manage Groups</a>
+            <a href="/" class="gdash-manage-btn" style="background:#f8f9fa; color:#1e293b !important; border:1px solid #cbd5e1;">← Home</a>
+            {% if role == 'admin' %}
+            <a href="/admin#groups" class="gdash-manage-btn">⚙ Manage Groups</a>
+            {% endif %}
         </div>
     </div>
 
@@ -455,10 +477,15 @@
     </div>
 
 </div>
+</div>
 {% endblock %}
 
-{% block admin_scripts %}
+{% block floating_actions %}
+    {% include "partials/login_modal.html" %}
+{% endblock %}
+
+{% block app_scripts %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
-<script src="{{ url_for('static', path='js/group-dashboard.js') }}?v=6"></script>
+<script src="{{ url_for('static', path='js/group-dashboard.js') }}?v=8"></script>
 {% endblock %}
