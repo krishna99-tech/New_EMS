@@ -89,7 +89,12 @@ window.loadDiscoveredDevices = async function() {
         list.innerHTML = devices.map(d => renderDeviceCard(d)).join("");
         
         if (globalPlants.length > 0 && globalDevices.length > 0) {
-            renderPlants(globalPlants, globalDevices);
+            const hasOpenMenu = plantsGridView && plantsGridView.querySelector(".action-dropdown.open");
+            if (!hasOpenMenu) {
+                renderPlants(globalPlants, globalDevices);
+            } else {
+                updateAdminStats(globalPlants, globalDevices, devices);
+            }
         } else {
             updateAdminStats(globalPlants, globalDevices, devices);
         }
@@ -567,6 +572,11 @@ function renderPlants(plants, devices) {
     });
 
     if (!plantsGridView) return;
+    const expandedPlants = new Set(
+        Array.from(plantsGridView.querySelectorAll(".psc-card.expanded"))
+            .map(c => c.getAttribute("data-plant"))
+            .filter(Boolean)
+    );
     plantsGridView.innerHTML = "";
 
     if (document.getElementById("plantCountBadge")) {
@@ -718,8 +728,19 @@ function renderPlants(plants, devices) {
             </div>
         `;
         plantsGridView.appendChild(card);
+
+        if (expandedPlants.has(plant)) {
+            card.classList.add("expanded");
+            const panel = card.querySelector("#panel_" + safeId);
+            const chevron = card.querySelector("#chevron_" + safeId);
+            if (panel) panel.classList.add("open");
+            if (chevron) chevron.style.transform = "rotate(180deg)";
+        }
     });
 
+    if (document.getElementById("plantSearchInput")?.value) {
+        filterPlants();
+    }
     updateAdminStats(plants, devices, window.globalHeartbeats || []);
 }
 
