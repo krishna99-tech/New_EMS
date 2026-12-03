@@ -11,21 +11,20 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 def _load_env_file():
     """Load key=value pairs from .env without overriding existing environment variables."""
-    for env_path in (BASE_DIR / ".env", BASE_DIR / "backend" / ".env"):
-        if env_path.is_file():
-            try:
-                for raw in env_path.read_text(encoding="utf-8").splitlines():
-                    line = raw.strip()
-                    if not line or line.startswith("#") or "=" not in line:
-                        continue
-                    key, val = line.split("=", 1)
-                    key = key.strip()
-                    val = val.strip().strip('"').strip("'")
-                    if key and key not in os.environ:
-                        os.environ[key] = val
-            except OSError:
-                pass
-            break
+    env_path = BASE_DIR / ".env"
+    if env_path.is_file():
+        try:
+            for raw in env_path.read_text(encoding="utf-8").splitlines():
+                line = raw.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, val = line.split("=", 1)
+                key = key.strip()
+                val = val.strip().strip('"').strip("'")
+                if key and key not in os.environ:
+                    os.environ[key] = val
+        except OSError:
+            pass
 
 
 _load_env_file()
