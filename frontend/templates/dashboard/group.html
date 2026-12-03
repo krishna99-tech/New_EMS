@@ -3,7 +3,7 @@
 {% set active_page = 'group_dashboards' %}
 
 {% block admin_head %}
-<link rel="stylesheet" href="{{ url_for('static', path='css/plant-dashboard.css') }}?v=37">
+<link rel="stylesheet" href="{{ url_for('static', path='css/plant-dashboard.css') }}?v=46">
 <style>
 /* ── Group Dashboard Premium Styles ─────────────────────────── */
 
@@ -432,7 +432,12 @@
     </div>
 
     <!-- Filter Bar for Historical Analysis -->
-    {{ render_filter_bar(panel_id="groupHistoryFilterPanel", panel_class="filter-panel", submit_text="Apply Filters") }}
+    {{ render_filter_bar(
+        panel_id="groupHistoryFilterPanel",
+        panel_class="filter-panel",
+        submit_text="Apply Filters",
+        extra_buttons='<button id="exportGroupExcelBtn" class="submit-btn export-btn" type="button">Export Excel</button>'
+    ) }}
 
     <!-- ── Live View ── -->
     <div id="liveViewContainer" class="plant-live-panel">
@@ -455,5 +460,5 @@
 {% block admin_scripts %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
-<script src="{{ url_for('static', path='js/group-dashboard.js') }}?v=5"></script>
+<script src="{{ url_for('static', path='js/group-dashboard.js') }}?v=6"></script>
 {% endblock %}

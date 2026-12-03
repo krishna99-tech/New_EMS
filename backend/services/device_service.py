@@ -70,12 +70,27 @@ def unregister_device(device_id: str):
     return {"success": True}
 
 
+def delete_device(device_id: str):
+    """Permanently remove a stale/unconfigured device and its sync logs."""
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute("DELETE FROM device_sync_logs WHERE device_id=?", (device_id,))
+    cur.execute("DELETE FROM devices WHERE device_id=?", (device_id,))
+    if cur.rowcount == 0:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Device not found")
+    conn.commit()
+    conn.close()
+    return {"success": True}
+
+
 def get_all_device_heartbeats():
     conn = get_db_connection()
     cur = get_dict_cursor(conn)
     cur.execute("""
         SELECT
             d.device_id,
+            d.label,
             d.last_seen,
             d.ip_addr,
             d.meter_count,
@@ -101,6 +116,7 @@ def get_all_device_heartbeats():
         seconds_ago = float(row["seconds_ago"] if row["seconds_ago"] is not None else 9999)
         result.append({
             "device_id":     row["device_id"],
+            "label":         row.get("label") or "",
             "last_seen":     _fmt_ts(row["last_seen"]),
             "seconds_ago":   round(seconds_ago),
             "ip_addr":       row["ip_addr"],
@@ -146,9 +162,26 @@ def get_device_sync_logs(limit: int = 50, offline_only: bool = False):
     result = []
     for r in rows:
         row_dict = dict(r)
-        row_dict["sync_time"] = _fmt_ts(row_dict.get("sync_time"))
-        row_dict["data_timestamp"] = _fmt_ts(row_dict.get("data_timestamp"))
-        row_dict["is_offline"] = bool(row_dict.get("is_offline"))
+        sync_ts_str = _fmt_ts(row_dict.get("sync_time"))
+        data_ts_str = _fmt_ts(row_dict.get("data_timestamp"))
+        is_off = bool(row_dict.get("is_offline"))
+
+        drift_sec = None
+        has_drift = False
+        if sync_ts_str and data_ts_str:
+            try:
+                dt_sync = datetime.fromisoformat(sync_ts_str)
+                dt_data = datetime.fromisoformat(data_ts_str)
+                drift_sec = round((dt_sync - dt_data).total_seconds())
+                has_drift = (not is_off) and (abs(drift_sec) > 300)
+            except ValueError:
+                pass
+
+        row_dict["sync_time"] = sync_ts_str
+        row_dict["data_timestamp"] = data_ts_str
+        row_dict["is_offline"] = is_off
+        row_dict["clock_drift_seconds"] = drift_sec
+        row_dict["has_clock_drift"] = has_drift
         row_dict["meter_ids"] = row_dict["meter_ids"].split(",") if row_dict["meter_ids"] else []
         result.append(row_dict)
     return result

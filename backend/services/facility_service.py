@@ -36,6 +36,27 @@ def create_location(name: str):
     return {"success": True, "location_id": new_id, "name": name}
 
 
+def rename_location(location_id: int, name: str):
+    clean_name = (name or "").strip()
+    if not clean_name:
+        raise HTTPException(status_code=400, detail="Location name is required")
+
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("UPDATE locations SET name=? WHERE id=?", (clean_name, location_id))
+        if cur.rowcount == 0:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Location not found")
+        conn.commit()
+    except sqlite3.IntegrityError:
+        conn.rollback()
+        conn.close()
+        raise HTTPException(status_code=400, detail="Location already exists")
+    conn.close()
+    return {"success": True, "location_id": location_id, "name": clean_name}
+
+
 def delete_location(location_id: int):
     conn = get_db_connection()
     cur = conn.cursor()

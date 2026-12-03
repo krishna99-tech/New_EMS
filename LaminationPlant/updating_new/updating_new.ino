@@ -6,11 +6,7 @@
 #include <SD.h>
 #include <Wire.h>
 #include <RTClib.h>
-
-// ================= PLANT CONFIGURATION =================
-// Set this once when flashing. Each device gets a unique number.
-// Register this ID in the Admin Dashboard → assign it to a plant name.
-#define PLANT_ID "20246"
+#include "gateway_config.h"
 
 // ================= W5500 ETHERNET PINS =================
 #define W5500_MISO 12
@@ -37,19 +33,12 @@
 // ================= NETWORK SETTINGS =================
 byte mac[] = {0xDE, 0xAD, 0xBE, 0xEF, 0xFE, 0xEE};
 
-IPAddress ip(192, 168, 0, 228);
-IPAddress gateway(192, 168, 0, 1);
-IPAddress subnet(255, 255, 255, 0);
-IPAddress dns(8, 8, 8, 8);
-
-IPAddress remoteIP(192, 168, 0, 159);
-const unsigned int remotePort = 10011;
 const unsigned int localPort  = 8888;
-
 const char* offlineFileName = "/offline_data.json";
 
 // ================= GLOBAL OBJECTS =================
 EthernetUDP Udp;
+EthernetUDP ntpUdp;
 ModbusMaster node;
 RTC_DS3231 rtc;
 SPIClass spiSD(HSPI);
@@ -63,19 +52,19 @@ bool wasNetworkConnected = false;
 unsigned long previousDataMillis = 0;
 const unsigned long dataInterval = 60000; // 60 seconds interval
 unsigned long previousHeartbeatMillis = 0;
+unsigned long previousNtpMillis       = 0;
+unsigned long ntpRequestSentMillis    = 0;
+bool ntpSyncPending                   = false;
+bool ntpSyncedOnce                    = false;
+const unsigned long ntpInterval       = 86400000UL; // Re-sync RTC via NTP every 24h
+const unsigned long ntpRetryInterval  = 3600000UL;  // Retry after 1h if offline/unreachable
+const long IST_OFFSET_SECONDS         = 19800L;     // UTC+05:30 (IST)
 const unsigned long heartbeatInterval = 30000; // 30 seconds lightweight heartbeat
-
-// ================= METERS CONFIGURATION =================
-#define MIN_SLAVE_ID  1
-#define MAX_SLAVE_ID  2 // Adjust Based on the Meters
-
-// Elmeasure kWh Register (Holding register offset configured for Elmeasure meters)
-uint16_t ELM_KWH_REG = 156;
 
 // ================= CONSECUTIVE FAIL TRACKING =================
 #define OFFLINE_CONFIRM_COUNT 3
-uint8_t failCount[MAX_SLAVE_ID + 1] = {0};
-bool    knownConnected[MAX_SLAVE_ID + 1] = {false};
+uint8_t failCount[MAX_SUPPORTED_SLAVES + 1] = {0};
+bool    knownConnected[MAX_SUPPORTED_SLAVES + 1] = {false};
 
 // ================= RS485 DIRECTION CONTROL =================
 void preTransmission() {
@@ -103,7 +92,7 @@ uint8_t readKwh(uint8_t slave, float &value) {
     Serial2.read();
   }
 
-  uint8_t res = node.readHoldingRegisters(ELM_KWH_REG, 2);
+  uint8_t res = node.readHoldingRegisters(cfg.elmKwhReg, 2);
 
   // If failed due to CRC noise or temporary glitch, retry once after 20ms
   if (res != node.ku8MBSuccess) {
@@ -111,7 +100,7 @@ uint8_t readKwh(uint8_t slave, float &value) {
     while (Serial2.available()) {
       Serial2.read();
     }
-    res = node.readHoldingRegisters(ELM_KWH_REG, 2);
+    res = node.readHoldingRegisters(cfg.elmKwhReg, 2);
   }
 
   if (res == node.ku8MBSuccess) {
@@ -145,6 +134,63 @@ String getTimestamp() {
   return "2000-01-01 00:00:00";
 }
 
+// ================= NON-BLOCKING NTP -> DS3231 RTC SYNC =================
+void requestNTPSync() {
+  if (!rtcReady || ntpSyncPending) return;
+  byte packet[48] = {0};
+  packet[0] = 0b11100011; // LI=3, Version=4, Mode=3 (Client)
+
+  ntpUdp.begin(12345);
+  if (!ntpUdp.beginPacket("pool.ntp.org", 123)) {
+    ntpUdp.stop();
+    previousNtpMillis = millis() - (ntpInterval - ntpRetryInterval);
+    return;
+  }
+  ntpUdp.write(packet, sizeof(packet));
+  if (!ntpUdp.endPacket()) {
+    ntpUdp.stop();
+    previousNtpMillis = millis() - (ntpInterval - ntpRetryInterval);
+    return;
+  }
+  ntpSyncPending = true;
+  ntpRequestSentMillis = millis();
+}
+
+void pollNTPSync() {
+  if (!ntpSyncPending) return;
+  int pktSize = ntpUdp.parsePacket();
+  if (pktSize >= 48) {
+    byte packet[48];
+    ntpUdp.read(packet, sizeof(packet));
+    ntpUdp.stop();
+    ntpSyncPending = false;
+
+    unsigned long highWord = word(packet[40], packet[41]);
+    unsigned long lowWord  = word(packet[42], packet[43]);
+    unsigned long secs1900 = (highWord << 16) | lowWord;
+    const unsigned long seventyYears = 2208988800UL;
+    if (secs1900 > seventyYears) {
+      unsigned long epochUtc = secs1900 - seventyYears;
+      if (epochUtc > 1700000000UL) { // Sanity check (>= 2023-11-14)
+        rtc.adjust(DateTime(epochUtc + IST_OFFSET_SECONDS));
+        previousNtpMillis = millis();
+        ntpSyncedOnce = true;
+        Serial.print("[RTC] NTP synced (IST): ");
+        Serial.println(getTimestamp());
+        return;
+      }
+    }
+    previousNtpMillis = millis() - (ntpInterval - ntpRetryInterval);
+    return;
+  }
+
+  if (millis() - ntpRequestSentMillis >= 1000) { // Non-blocking 1s timeout
+    ntpUdp.stop();
+    ntpSyncPending = false;
+    previousNtpMillis = millis() - (ntpInterval - ntpRetryInterval);
+  }
+}
+
 // ================= NETWORK CONNECTIVITY CHECK =================
 bool isNetworkAvailable() {
   if (Ethernet.hardwareStatus() == EthernetNoHardware) {
@@ -169,9 +215,20 @@ void initEthernet() {
   digitalWrite(W5500_RST, HIGH);
   delay(200);
 
+  // Derive a unique, collision-free Ethernet MAC from this ESP32's factory eFuse ID
+  uint64_t chipId = ESP.getEfuseMac();
+  mac[0] = 0x02; // Unicast, locally administered
+  mac[1] = (chipId >> 8)  & 0xFF;
+  mac[2] = (chipId >> 16) & 0xFF;
+  mac[3] = (chipId >> 24) & 0xFF;
+  mac[4] = (chipId >> 32) & 0xFF;
+  mac[5] = (chipId >> 40) & 0xFF;
+  Serial.printf("[ETH] MAC Address: %02X:%02X:%02X:%02X:%02X:%02X\n",
+                mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+
   SPI.begin(W5500_SCK, W5500_MISO, W5500_MOSI, W5500_CS);
   Ethernet.init(W5500_CS);
-  Ethernet.begin(mac, ip, dns, gateway, subnet);
+  Ethernet.begin(mac, cfg.ip, cfg.dns, cfg.gateway, cfg.subnet);
 
   delay(500);
 
@@ -181,7 +238,7 @@ void initEthernet() {
   Udp.stop();
   if (Udp.begin(localPort)) {
     Serial.printf("[UDP] Listening on port %d, transmitting to %s:%d\n", 
-                  localPort, remoteIP.toString().c_str(), remotePort);
+                  localPort, cfg.remoteIp.toString().c_str(), cfg.remotePort);
   } else {
     Serial.println("[UDP] ERROR: Failed to bind local UDP port.");
   }
@@ -206,11 +263,17 @@ bool sendToDashboard(const char* jsonPayload, size_t len) {
     return false;
   }
 
-  if (Udp.beginPacket(remoteIP, remotePort)) {
-    Udp.write((const uint8_t*)jsonPayload, len);
-    int ok = Udp.endPacket();
-    return (ok == 1);
+  if (cfg.remoteIp == IPAddress(0, 0, 0, 0)) {
+    notifyUdpSendResult(false);
+    return false;
   }
+  if (Udp.beginPacket(cfg.remoteIp, cfg.remotePort)) {
+    Udp.write((const uint8_t*)jsonPayload, len);
+    bool sent = (Udp.endPacket() == 1);
+    notifyUdpSendResult(sent);
+    return sent;
+  }
+  notifyUdpSendResult(false);
   return false;
 }
 
@@ -289,6 +352,8 @@ void setup() {
   delay(500);
   Serial.println("\n--- Initializing EMS Energy Meter Logger (Lamination Plant - Little Endian) ---");
 
+  loadGatewayConfig();
+
   // 1. Initialize RS485
   pinMode(MAX485_RE_DE, OUTPUT);
   digitalWrite(MAX485_RE_DE, LOW);
@@ -301,6 +366,10 @@ void setup() {
   Wire.begin(RTC_SDA, RTC_SCL);
   if (rtc.begin()) {
     rtcReady = true;
+    if (rtc.lostPower()) {
+      Serial.println("[RTC] Lost power detected — initializing from compile time...");
+      rtc.adjust(DateTime(F(__DATE__), F(__TIME__)));
+    }
     Serial.print("[RTC] DS3231 detected. Current time: ");
     Serial.println(getTimestamp());
   } else {
@@ -321,30 +390,46 @@ void setup() {
 
   // 4. Initialize W5500 Ethernet
   initEthernet();
-  Serial.print("[ETH] Plant ID: ");
-  Serial.println(PLANT_ID);
+  initWebConfig();
+  Serial.print("[WEB] Config Portal listening at http://");
+  Serial.println(Ethernet.localIP());
+  Serial.print("[ETH] Device ID: ");
+  Serial.println(cfg.deviceId);
 
   wasNetworkConnected = isNetworkAvailable();
-  Serial.printf("[SYSTEM] Setup complete. Scanning Modbus meters %d to %d\n", MIN_SLAVE_ID, MAX_SLAVE_ID);
+  if (wasNetworkConnected && rtcReady) {
+    requestNTPSync();
+  }
+  Serial.printf("[SYSTEM] Setup complete. Scanning Modbus meters %d to %d\n", cfg.minSlaveId, cfg.maxSlaveId);
 }
 
 // ================= MAIN LOOP =================
 void loop() {
   maintainEthernet();
+  handleWebConfig(getTimestamp(), sdReady);
 
   unsigned long currentMillis = millis();
   bool currentNetworkConnected = isNetworkAvailable();
+  handleServerDiscovery(Udp, currentNetworkConnected);
 
   // ---------------------------------------------------------
   // TASK 1: Immediate Backlog Flush on Network Restoration
   // ---------------------------------------------------------
   if (currentNetworkConnected && !wasNetworkConnected) {
     Serial.println("[NET] Ethernet link restored!");
+    requestNTPSync();
     if (sdReady && SD.exists(offlineFileName)) {
       pushOfflineData();
     }
   }
   wasNetworkConnected = currentNetworkConnected;
+
+  if (currentNetworkConnected && rtcReady) {
+    pollNTPSync();
+    if (!ntpSyncPending && (!ntpSyncedOnce || (millis() - previousNtpMillis >= ntpInterval))) {
+      requestNTPSync();
+    }
+  }
 
   // ---------------------------------------------------------
   // TASK 1.5: Lightweight Heartbeat Every 30 Seconds
@@ -352,7 +437,7 @@ void loop() {
   if (currentNetworkConnected && (currentMillis - previousHeartbeatMillis >= heartbeatInterval || previousHeartbeatMillis == 0)) {
     previousHeartbeatMillis = currentMillis;
     StaticJsonDocument<256> hbDoc;
-    hbDoc["device"]    = PLANT_ID;
+    hbDoc["device"]    = cfg.deviceId;
     hbDoc["type"]      = "heartbeat";
     hbDoc["timestamp"] = getTimestamp();
     hbDoc.createNestedArray("meters");
@@ -374,7 +459,7 @@ void loop() {
 
     // Prepare JSON Document
     StaticJsonDocument<4096> doc;
-    doc["device"]    = PLANT_ID;
+    doc["device"]    = cfg.deviceId;
     doc["timestamp"] = timeStamp;
 
     JsonArray meterArray = doc.createNestedArray("meters");
@@ -382,7 +467,7 @@ void loop() {
     uint8_t offlineCount    = 0;
 
     // Scan Modbus meters
-    for (uint8_t slave = MIN_SLAVE_ID; slave <= MAX_SLAVE_ID; slave++) {
+    for (uint8_t slave = cfg.minSlaveId; slave <= cfg.maxSlaveId; slave++) {
       float kwh = 0;
       uint8_t result = readKwh(slave, kwh);
 

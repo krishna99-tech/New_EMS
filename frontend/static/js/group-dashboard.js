@@ -134,6 +134,32 @@ if (submitFiltersBtn) {
     });
 }
 
+const exportGroupExcelBtn = document.getElementById("exportGroupExcelBtn");
+if (exportGroupExcelBtn) {
+    exportGroupExcelBtn.addEventListener("click", () => {
+        const { groupId: gId, shift, from_dt, to_dt, mode } = buildFilterParams();
+        if (!gId) return;
+        const validation = window.EMSFilters
+            ? window.EMSFilters.validateDateRange(fromDateTime, toDateTime)
+            : { valid: true };
+        if (!validation.valid) {
+            if (historyCardsContainer) {
+                historyCardsContainer.innerHTML = `<div class="dashboard-empty-state"><p>${validation.message}</p></div>`;
+            }
+            return;
+        }
+        let url = `/export_group_csv?group_id=${encodeURIComponent(gId)}&mode=${encodeURIComponent(mode)}&shift=${encodeURIComponent(shift)}`;
+        if (from_dt && to_dt) {
+            url += `&from_dt=${encodeURIComponent(from_dt)}&to_dt=${encodeURIComponent(to_dt)}`;
+        }
+        if (window.EMS?.downloadWithLoading) {
+            window.EMS.downloadWithLoading(exportGroupExcelBtn, url, `group_${gId}_export.xlsx`);
+        } else {
+            window.open(url, "_blank");
+        }
+    });
+}
+
 function setViewMode(mode) {
     currentViewMode = mode;
     const filterPanel = document.getElementById("groupHistoryFilterPanel");

@@ -74,7 +74,11 @@ def udp_server(loop=None):
             data, addr = sock.recvfrom(4096)
             ip_addr = addr[0]
             payload = json.loads(data.decode())
-            
+
+            if payload.get("type") == "discover":
+                sock.sendto(b'{"type":"ems_server"}', addr)
+                continue
+
             # Push to internal event bus (queue) immediately
             udp_queue.put((payload, ip_addr))
             

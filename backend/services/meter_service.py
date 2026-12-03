@@ -31,11 +31,28 @@ def upsert_heartbeat(device_id: str, ip_addr: str, meters: list, cur=None):
         conn.close()
 
 
-def log_device_sync(device_id: str, ip_addr: str, data_ts: str, meters: list, is_offline: bool, cur=None):
+def _resolve_reading_timestamp(raw_ts: str, is_offline: bool, server_now: datetime) -> str:
+    """Return raw hardware RTC for SD backlog or healthy live clocks; clamp skewed live RTCs (>10m) to server_now."""
+    now_str = server_now.strftime("%Y-%m-%d %H:%M:%S")
+    if not raw_ts:
+        return now_str
+    if is_offline:
+        return raw_ts
+    try:
+        parsed = datetime.fromisoformat(str(raw_ts).strip().replace("Z", ""))
+        if abs((server_now - parsed).total_seconds()) > 600:
+            return now_str
+    except ValueError:
+        return now_str
+    return raw_ts
+
+
+def log_device_sync(device_id: str, ip_addr: str, data_ts: str, meters: list, is_offline: bool, cur=None, sync_ts: str = None):
     """Log an incoming packet event into device_sync_logs for admin auditing."""
     responding = [str(m.get("id")) for m in meters if m.get("status") == "OK"]
     meter_ids_str = ",".join(responding)
-    now_ts = data_ts or datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    server_ts = sync_ts or datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    now_ts = data_ts or server_ts
 
     own_conn = cur is None
     if own_conn:
@@ -44,10 +61,10 @@ def log_device_sync(device_id: str, ip_addr: str, data_ts: str, meters: list, is
 
     cur.execute(
         """
-        INSERT INTO device_sync_logs (device_id, data_timestamp, meter_count, meter_ids, ip_addr, is_offline, status)
-        VALUES (?, ?, ?, ?, ?, ?, 'OK')
+        INSERT INTO device_sync_logs (device_id, sync_time, data_timestamp, meter_count, meter_ids, ip_addr, is_offline, status)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 'OK')
         """,
-        (device_id, now_ts, len(responding), meter_ids_str, ip_addr, 1 if is_offline else 0)
+        (device_id, server_ts, now_ts, len(responding), meter_ids_str, ip_addr, 1 if is_offline else 0)
     )
     # Maintain last 1000 sync logs
     cur.execute("DELETE FROM device_sync_logs WHERE id NOT IN (SELECT id FROM device_sync_logs ORDER BY id DESC LIMIT 1000)")
@@ -82,9 +99,11 @@ def process_reading(payload: dict, ip_addr: str):
                 conn.commit()
                 return True
 
+            server_now = datetime.now()
+            server_now_str = server_now.strftime("%Y-%m-%d %H:%M:%S")
             upsert_heartbeat(raw_device_id, ip_addr, meters_list, cur=cur)
             try:
-                log_device_sync(raw_device_id, ip_addr, payload.get("timestamp"), meters_list, is_offline, cur=cur)
+                log_device_sync(raw_device_id, ip_addr, payload.get("timestamp"), meters_list, is_offline, cur=cur, sync_ts=server_now_str)
             except Exception as e:
                 print(f"Error logging device sync: {e}")
 
@@ -114,7 +133,8 @@ def process_reading(payload: dict, ip_addr: str):
                 if not is_incomer:
                     meter_type = "submeter"
 
-                row_ts = payload.get("timestamp") or meter.get("timestamp") or datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                raw_row_ts = payload.get("timestamp") or meter.get("timestamp")
+                row_ts = _resolve_reading_timestamp(raw_row_ts, is_offline, server_now)
 
                 if is_incomer:
                     cur.execute(

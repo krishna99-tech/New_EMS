@@ -359,7 +359,12 @@ function exportCsv() {
     const shiftAnalysisEnabled = shiftAnalysisToggle.checked && !shiftSelect.disabled;
     const selectedShift = shiftSelect.value || "all";
     const url = `/export_csv?plant=${encodeURIComponent(plant)}&meter=${encodeURIComponent(meter)}&from_dt=${encodeURIComponent(fromValue)}&to_dt=${encodeURIComponent(toValue)}&shift_analysis=${encodeURIComponent(shiftAnalysisEnabled)}&shift=${encodeURIComponent(selectedShift)}`;
-    window.open(url, "_blank");
+    const exportBtn = document.getElementById("exportCsvBtn");
+    if (window.EMS?.downloadWithLoading) {
+        window.EMS.downloadWithLoading(exportBtn, url, `${plant}_export.xlsx`);
+    } else {
+        window.open(url, "_blank");
+    }
 }
 
 function closeLiveStream() {
@@ -655,9 +660,26 @@ async function loadPlants() {
     let detailedPlants = [];
     try {
         const res = await fetch("/api/plants_detailed");
-        detailedPlants = await res.json();
+        if (res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data)) detailedPlants = data;
+        }
     } catch (e) {
         console.error("Failed to fetch detailed plants:", e);
+    }
+
+    if (detailedPlants.length === 0) {
+        try {
+            const fallbackRes = await fetch("/api/plants");
+            if (fallbackRes.ok) {
+                const names = await fallbackRes.json();
+                if (Array.isArray(names)) {
+                    detailedPlants = names.map(name => ({ name, location_name: null }));
+                }
+            }
+        } catch (e) {
+            console.error("Failed to fetch fallback plants:", e);
+        }
     }
 
     const plants = [];
@@ -762,7 +784,7 @@ async function loadPlants() {
     if (landingPlantSelect) {
         landingPlantSelect.addEventListener('change', (e) => {
             if (e.target.value) {
-                window.location.href = `/dashboard?plant=${encodeURIComponent(e.target.value)}`;
+                window.location.href = `/dashboard/${encodeURIComponent(e.target.value)}`;
             }
         });
     }
@@ -1902,8 +1924,75 @@ window.addEventListener("popstate", () => {
     selectPlantWithoutHistory(plantFromUrl);
 });
 
+function formatRelativeTime(tsText) {
+    if (!tsText) return { label: "No data", live: false, stale: false };
+    const parsed = new Date(tsText.replace(" ", "T"));
+    if (Number.isNaN(parsed.getTime())) return { label: "Recorded", live: false, stale: true };
+    const diffSec = Math.max(0, Math.floor((Date.now() - parsed.getTime()) / 1000));
+    const live = diffSec <= 300;
+    if (diffSec < 60) return { label: "Just now", live, stale: !live };
+    if (diffSec < 3600) return { label: `${Math.floor(diffSec / 60)}m ago`, live, stale: !live };
+    if (diffSec < 86400) return { label: `${Math.floor(diffSec / 3600)}h ago`, live, stale: !live };
+    return { label: `${Math.floor(diffSec / 86400)}d ago`, live, stale: !live };
+}
+
+async function loadLandingOverview() {
+    const locEl = document.getElementById("statLocationCount");
+    const plantEl = document.getElementById("statPlantCount");
+    const devTotEl = document.getElementById("statDeviceTotal");
+    const devOnEl = document.getElementById("statDevicesOnline");
+    const devOffEl = document.getElementById("statDevicesOffline");
+    const devBarEl = document.getElementById("statDeviceBar");
+    const mtrTotEl = document.getElementById("statMeterTotal");
+    const mtrOnEl = document.getElementById("statMetersOnline");
+    const mtrOffEl = document.getElementById("statMetersOffline");
+    const mtrBarEl = document.getElementById("statMeterBar");
+    const relEl = document.getElementById("statLastRelative");
+    const pulseEl = document.getElementById("statTelemetryPulse");
+    const lastEl = document.getElementById("statLastReading");
+    if (!locEl) return;
+
+    try {
+        const res = await fetch("/api/overview", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+
+        const devTotal = data.device_count ?? 0;
+        const devOn = data.online_device_count ?? 0;
+        const mtrTotal = data.meter_count ?? 0;
+        const mtrOn = data.online_meter_count ?? 0;
+
+        locEl.textContent = data.location_count ?? 0;
+        if (plantEl) plantEl.textContent = data.plant_count ?? 0;
+        if (devTotEl) devTotEl.textContent = devTotal;
+        if (devOnEl) devOnEl.textContent = devOn;
+        if (devOffEl) devOffEl.textContent = data.offline_device_count ?? 0;
+        if (devBarEl) devBarEl.style.width = `${devTotal > 0 ? Math.round((devOn / devTotal) * 100) : 0}%`;
+
+        if (mtrTotEl) mtrTotEl.textContent = mtrTotal;
+        if (mtrOnEl) mtrOnEl.textContent = mtrOn;
+        if (mtrOffEl) mtrOffEl.textContent = data.offline_meter_count ?? 0;
+        if (mtrBarEl) mtrBarEl.style.width = `${mtrTotal > 0 ? Math.round((mtrOn / mtrTotal) * 100) : 0}%`;
+
+        const rel = formatRelativeTime(data.last_reading);
+        if (relEl) relEl.textContent = rel.label;
+        if (pulseEl) {
+            pulseEl.classList.toggle("is-live", rel.live);
+            pulseEl.classList.toggle("is-stale", rel.stale);
+        }
+        if (lastEl) lastEl.textContent = data.last_reading || "No data yet";
+    } catch {
+        // Keep previous values on transient network error
+    }
+}
+
 async function initDashboard() {
     await loadPlants();
+    loadLandingOverview();
+    setInterval(() => {
+        const lv = document.getElementById("landingView");
+        if (lv && lv.style.display !== "none") loadLandingOverview();
+    }, 30000);
 
     const plantParam = getPlantFromLocation();
     if (plantParam && plantSelect) {

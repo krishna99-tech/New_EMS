@@ -30,23 +30,28 @@
     text-decoration: none;
     flex-shrink: 0;
 }
+.native-brand-link img {
+    filter: contrast(1.15) saturate(1.15);
+}
 .native-brand-divider {
     width: 1px;
-    height: 30px;
-    background: #e2e8f0;
+    height: 32px;
+    background: #cbd5e1;
     flex-shrink: 0;
 }
 .native-titles h1 {
     margin: 0;
-    font-size: 1.15rem;
-    font-weight: 700;
-    color: #0f172a;
-    line-height: 1.25;
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: #020617;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
 }
 .native-titles .subtitle {
     margin: 2px 0 0 0;
-    font-size: 0.78rem;
-    color: #64748b;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #1e293b;
 }
 .native-topbar-right {
     display: flex;
@@ -58,25 +63,26 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    padding: 6px 12px;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 6px;
-    font-size: 0.8rem;
-    color: #334155;
-    font-weight: 600;
+    padding: 7px 13px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 0.84rem;
+    color: #020617;
+    font-weight: 700;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
 }
 .native-shift-pill svg {
-    width: 15px;
-    height: 15px;
-    color: #64748b;
+    width: 16px;
+    height: 16px;
+    color: #0284c7;
     flex-shrink: 0;
 }
 .native-shift-pill h3 {
     margin: 0;
-    font-size: 0.8rem;
-    font-weight: 600;
-    color: #0f172a;
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: #020617;
 }
 .native-login-btn {
     display: inline-flex;
@@ -149,7 +155,7 @@
         <header class="navbar native-topbar">
             <div class="native-topbar-left">
                 <a href="/" class="native-brand-link" title="Home">
-                    <img src="{{ url_for('static', path='images/logo.svg') }}" alt="FUSO" style="height: 38px;">
+                    <img src="{{ url_for('static', path='images/logo.svg') }}" alt="FUSO" style="height: 40px;">
                 </a>
                 <span class="native-brand-divider"></span>
                 <div class="native-titles">

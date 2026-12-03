@@ -50,6 +50,7 @@ const char* offlineFileName = "/offline_data.json";
 
 // ================= GLOBAL OBJECTS =================
 EthernetUDP Udp;
+EthernetUDP ntpUdp;
 ModbusMaster node;
 RTC_DS3231 rtc;
 SPIClass spiSD(HSPI);
@@ -63,6 +64,13 @@ bool wasNetworkConnected = false;
 unsigned long previousDataMillis = 0;
 const unsigned long dataInterval = 60000; // 60 seconds interval
 unsigned long previousHeartbeatMillis = 0;
+unsigned long previousNtpMillis       = 0;
+unsigned long ntpRequestSentMillis    = 0;
+bool ntpSyncPending                   = false;
+bool ntpSyncedOnce                    = false;
+const unsigned long ntpInterval       = 86400000UL; // Re-sync RTC via NTP every 24h
+const unsigned long ntpRetryInterval  = 3600000UL;  // Retry after 1h if offline/unreachable
+const long IST_OFFSET_SECONDS         = 19800L;     // UTC+05:30 (IST)
 const unsigned long heartbeatInterval = 30000; // 30 seconds lightweight heartbeat
 
 // ================= METERS CONFIGURATION =================
@@ -142,6 +150,63 @@ String getTimestamp() {
     return String(buffer);
   }
   return "2000-01-01 00:00:00";
+}
+
+// ================= NON-BLOCKING NTP -> DS3231 RTC SYNC =================
+void requestNTPSync() {
+  if (!rtcReady || ntpSyncPending) return;
+  byte packet[48] = {0};
+  packet[0] = 0b11100011; // LI=3, Version=4, Mode=3 (Client)
+
+  ntpUdp.begin(12345);
+  if (!ntpUdp.beginPacket("pool.ntp.org", 123)) {
+    ntpUdp.stop();
+    previousNtpMillis = millis() - (ntpInterval - ntpRetryInterval);
+    return;
+  }
+  ntpUdp.write(packet, sizeof(packet));
+  if (!ntpUdp.endPacket()) {
+    ntpUdp.stop();
+    previousNtpMillis = millis() - (ntpInterval - ntpRetryInterval);
+    return;
+  }
+  ntpSyncPending = true;
+  ntpRequestSentMillis = millis();
+}
+
+void pollNTPSync() {
+  if (!ntpSyncPending) return;
+  int pktSize = ntpUdp.parsePacket();
+  if (pktSize >= 48) {
+    byte packet[48];
+    ntpUdp.read(packet, sizeof(packet));
+    ntpUdp.stop();
+    ntpSyncPending = false;
+
+    unsigned long highWord = word(packet[40], packet[41]);
+    unsigned long lowWord  = word(packet[42], packet[43]);
+    unsigned long secs1900 = (highWord << 16) | lowWord;
+    const unsigned long seventyYears = 2208988800UL;
+    if (secs1900 > seventyYears) {
+      unsigned long epochUtc = secs1900 - seventyYears;
+      if (epochUtc > 1700000000UL) { // Sanity check (>= 2023-11-14)
+        rtc.adjust(DateTime(epochUtc + IST_OFFSET_SECONDS));
+        previousNtpMillis = millis();
+        ntpSyncedOnce = true;
+        Serial.print("[RTC] NTP synced (IST): ");
+        Serial.println(getTimestamp());
+        return;
+      }
+    }
+    previousNtpMillis = millis() - (ntpInterval - ntpRetryInterval);
+    return;
+  }
+
+  if (millis() - ntpRequestSentMillis >= 1000) { // Non-blocking 1s timeout
+    ntpUdp.stop();
+    ntpSyncPending = false;
+    previousNtpMillis = millis() - (ntpInterval - ntpRetryInterval);
+  }
 }
 
 // ================= NETWORK CONNECTIVITY CHECK =================
@@ -300,6 +365,10 @@ void setup() {
   Wire.begin(RTC_SDA, RTC_SCL);
   if (rtc.begin()) {
     rtcReady = true;
+    if (rtc.lostPower()) {
+      Serial.println("[RTC] Lost power detected — initializing from compile time...");
+      rtc.adjust(DateTime(F(__DATE__), F(__TIME__)));
+    }
     Serial.print("[RTC] DS3231 detected. Current time: ");
     Serial.println(getTimestamp());
   } else {
@@ -324,6 +393,9 @@ void setup() {
   Serial.println(PLANT_ID);
 
   wasNetworkConnected = isNetworkAvailable();
+  if (wasNetworkConnected && rtcReady) {
+    requestNTPSync();
+  }
   Serial.printf("[SYSTEM] Setup complete. Scanning Modbus meters %d to %d\n", MIN_SLAVE_ID, MAX_SLAVE_ID);
 }
 
@@ -339,11 +411,19 @@ void loop() {
   // ---------------------------------------------------------
   if (currentNetworkConnected && !wasNetworkConnected) {
     Serial.println("[NET] Ethernet link restored!");
+    requestNTPSync();
     if (sdReady && SD.exists(offlineFileName)) {
       pushOfflineData();
     }
   }
   wasNetworkConnected = currentNetworkConnected;
+
+  if (currentNetworkConnected && rtcReady) {
+    pollNTPSync();
+    if (!ntpSyncPending && (!ntpSyncedOnce || (millis() - previousNtpMillis >= ntpInterval))) {
+      requestNTPSync();
+    }
+  }
 
   // ---------------------------------------------------------
   // TASK 1.5: Lightweight Heartbeat Every 30 Seconds

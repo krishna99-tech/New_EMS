@@ -18,6 +18,8 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
+from api.analytics import group_energy_summary
+
 from core.database import get_db_connection, get_dict_cursor
 from core.helpers import (
     fetch_avg_value_in_window,
@@ -320,6 +322,95 @@ def export_csv(
             )
 
     conn.close()
+    output = io.BytesIO()
+    wb.save(output)
+    xlsx_data = output.getvalue()
+    output.close()
+
+    return Response(
+        content=xlsx_data,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/export_group_csv")
+def export_group_csv(
+    request: Request,
+    group_id: int = None,
+    mode: str = "shiftwise",
+    shift: str = "all",
+    from_dt: str = None,
+    to_dt: str = None,
+):
+    summary = group_energy_summary(
+        request=request,
+        group_id=group_id,
+        mode=mode,
+        shift=shift,
+        from_dt=from_dt,
+        to_dt=to_dt,
+    )
+
+    wb = Workbook()
+    wb.remove(wb.active)
+
+    group_name = summary.get("meter_name") or f"Group_{group_id}"
+    _add_excel_sheet(
+        wb,
+        "Summary",
+        ["Group_ID", "Group_Name", "Mode", "Shift_Filter", "From_DT", "To_DT", "Total_Consumption_KWH"],
+        [[
+            summary.get("meter_id"),
+            group_name,
+            summary.get("mode"),
+            summary.get("selected_shift"),
+            summary.get("from_dt"),
+            summary.get("to_dt"),
+            summary.get("selected_total_kwh", 0),
+        ]],
+    )
+
+    bars = summary.get("bars") or []
+    _add_excel_sheet(
+        wb,
+        "Breakdown",
+        ["Label", "Shift_Name", "Window_Start", "Window_End", "Start_KWH", "End_KWH", "Consumption_KWH"],
+        [
+            [
+                b.get("label", ""),
+                b.get("shift_name", ""),
+                b.get("start", ""),
+                b.get("end", ""),
+                b.get("start_kwh", ""),
+                b.get("end_kwh", ""),
+                b.get("consumption", ""),
+            ]
+            for b in bars
+        ],
+    )
+
+    members = summary.get("members") or []
+    _add_excel_sheet(
+        wb,
+        "Member Meters",
+        ["Plant", "Meter_ID", "Meter_Name", "Start_KWH", "End_KWH", "Consumption_KWH"],
+        [
+            [
+                m.get("plant", ""),
+                m.get("meter_id", ""),
+                m.get("meter_name", ""),
+                m.get("start_kwh") if m.get("start_kwh") is not None else "",
+                m.get("end_kwh") if m.get("end_kwh") is not None else "",
+                m.get("consumption") if m.get("consumption") is not None else "",
+            ]
+            for m in members
+        ],
+    )
+
+    safe_name = "".join(ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in str(group_name))
+    filename = f"{safe_name}_group_{mode}.xlsx"
+
     output = io.BytesIO()
     wb.save(output)
     xlsx_data = output.getvalue()

@@ -161,7 +161,7 @@
                     updateAuthUI();
                 });
             } else {
-                window.location.href = "/login";
+                window.open("/login", "_blank", "noopener");
             }
         });
     });
@@ -169,6 +169,41 @@
     window.EMS = window.EMS || {};
     window.EMS.loadOverviewStats = loadOverviewStats;
     window.EMS.getShiftName = getShiftName;
+    window.EMS.downloadWithLoading = async function(btn, url, fallbackFilename = "export.xlsx") {
+        const origText = btn ? btn.textContent : "";
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = "Exporting...";
+            btn.style.opacity = "0.75";
+        }
+        window.showTopProgress?.();
+        try {
+            const res = await fetch(url);
+            if (!res.ok) throw new Error(`Export failed (${res.status})`);
+            const blob = await res.blob();
+            const disp = res.headers.get("Content-Disposition") || "";
+            const match = disp.match(/filename="?([^"]+)"?/i);
+            const filename = match ? match[1] : fallbackFilename;
+
+            const blobUrl = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = blobUrl;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(blobUrl);
+        } catch (err) {
+            alert(err.message || "Failed to export Excel file.");
+        } finally {
+            window.hideTopProgress?.();
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = origText;
+                btn.style.opacity = "";
+            }
+        }
+    };
 
 
     // ── Universal Non-Blocking Top Progress Bar ──────────────────────────────
@@ -236,11 +271,14 @@
         const link = e.target.closest("a");
         if (link && link.href && !link.target && !link.hasAttribute("download") && link.href.startsWith(window.location.origin)) {
             const targetUrl = new URL(link.href);
-            if (targetUrl.pathname !== window.location.pathname) {
+            if (targetUrl.pathname !== window.location.pathname || targetUrl.search !== window.location.search) {
                 window.showTopProgress();
             }
         }
     });
+
+    window.addEventListener("beforeunload", () => window.showTopProgress());
+    window.addEventListener("pageshow", () => window.hideTopProgress());
 
     // Auto-dismiss progress bar when page finishes loading
     document.addEventListener("DOMContentLoaded", () => window.hideTopProgress());

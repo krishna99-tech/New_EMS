@@ -101,6 +101,13 @@ async def add_location(request: Request):
     name = data.get("name")
     return facility_service.create_location(name)
 
+@router.put("/api/locations/{location_id}")
+async def update_location(location_id: int, request: Request):
+    require_admin(request)
+    data = await request.json()
+    name = data.get("name")
+    return facility_service.rename_location(location_id, name)
+
 @router.delete("/api/locations/{location_id}")
 def delete_location(location_id: int, request: Request):
     require_admin(request)
@@ -250,6 +257,13 @@ def unregister_device_config(device_id: str, request: Request):
     """Remove a device_id → plant mapping."""
     require_login(request)
     return device_service.unregister_device(device_id)
+
+
+@router.delete("/api/devices/{device_id}")
+def delete_discovered_device(device_id: str, request: Request):
+    """Permanently remove a stale/unconfigured discovered device and its sync logs."""
+    require_admin(request)
+    return device_service.delete_device(device_id)
 
 
 # ── Device heartbeats ──────────────────────────────────────────────────────────

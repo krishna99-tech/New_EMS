@@ -3,7 +3,7 @@
 {% block title %}Admin | EMS Dashboard{% endblock %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="{{ url_for('static', path='css/admin.css') }}?v=19">
+<link rel="stylesheet" href="{{ url_for('static', path='css/admin.css') }}?v=25">
 <script>
     (function() {
         // Apply Admin Dark/Light Theme early
@@ -99,17 +99,42 @@
                 <div style="padding: 10px 16px; font-weight: bold; font-size: 0.85rem; text-transform: uppercase; color: var(--dj-text-sub); border-bottom: 1px solid var(--dj-border);">System Setup</div>
 
                 <ul style="list-style: none; margin: 0; padding: 0;">
-                    <li><a id="nav_locations" href="/admin#locations" class="django-nav-link" onclick="if(typeof switchModel !== 'undefined') switchModel('locations', 'Locations')">Locations</a></li>
-                    <li><a id="nav_plants" href="/admin#plants" class="django-nav-link {% if active_page == 'devices' %}active{% endif %}" onclick="if(typeof switchModel !== 'undefined') switchModel('plants', 'Plants')">Plants</a></li>
-                    <li><a id="nav_groups" href="/admin#groups" class="django-nav-link" onclick="if(typeof switchModel !== 'undefined') switchModel('groups', 'Meter Groups')">Meter Groups</a></li>
-                    <li><a id="nav_devices" href="/admin#devices" class="django-nav-link" onclick="if(typeof switchModel !== 'undefined') switchModel('devices', 'Discovered Devices')">Discovered Devices</a></li>
+                    <li>
+                        <a id="nav_locations" href="/admin#locations" class="django-nav-link" onclick="if(typeof switchModel !== 'undefined') switchModel('locations', 'Locations')">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+                            <span>Locations</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a id="nav_plants" href="/admin#plants" class="django-nav-link {% if active_page == 'devices' %}active{% endif %}" onclick="if(typeof switchModel !== 'undefined') switchModel('plants', 'Plants')">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"></path><path d="M5 21V7l8-4v18"></path><path d="M19 21V11l-6-4"></path><path d="M9 9v.01"></path><path d="M9 12v.01"></path><path d="M9 15v.01"></path><path d="M9 18v.01"></path></svg>
+                            <span>Plants</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a id="nav_groups" href="/admin#groups" class="django-nav-link" onclick="if(typeof switchModel !== 'undefined') switchModel('groups', 'Meter Groups')">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
+                            <span>Meter Groups</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a id="nav_devices" href="/admin#devices" class="django-nav-link" onclick="if(typeof switchModel !== 'undefined') switchModel('devices', 'Discovered Devices')">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="8" rx="2"></rect><path d="M6 14v4"></path><path d="M18 14v4"></path><circle cx="7" cy="10" r="1"></circle></svg>
+                            <span>Discovered Devices</span>
+                        </a>
+                    </li>
                 </ul>
             </div>
             
             <div class="django-app-module">
                 <div style="padding: 10px 16px; font-weight: bold; font-size: 0.85rem; text-transform: uppercase; color: var(--dj-text-sub); border-bottom: 1px solid var(--dj-border); border-top: 1px solid var(--dj-border);">Reporting</div>
                 <ul style="list-style: none; margin: 0; padding: 0;">
-                    <li><a href="/group_dashboards" class="django-nav-link {% if active_page == 'group_dashboards' %}active{% endif %}">Group Dashboards</a></li>
+                    <li>
+                        <a href="/group_dashboards" class="django-nav-link {% if active_page == 'group_dashboards' %}active{% endif %}">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+                            <span>Group Dashboards</span>
+                        </a>
+                    </li>
                 </ul>
             </div>
             
@@ -117,9 +142,19 @@
                 <div style="padding: 10px 16px; font-weight: bold; font-size: 0.85rem; text-transform: uppercase; color: var(--dj-text-sub); border-bottom: 1px solid var(--dj-border); border-top: 1px solid var(--dj-border);">System</div>
                 <ul style="list-style: none; margin: 0; padding: 0;">
                     {% if role == 'admin' %}
-                    <li><a href="/admin/users" class="django-nav-link {% if active_page == 'users' %}active{% endif %}">User Management</a></li>
+                    <li>
+                        <a href="/admin/users" class="django-nav-link {% if active_page == 'users' %}active{% endif %}">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                            <span>User Management</span>
+                        </a>
+                    </li>
                     {% endif %}
-                    <li><a href="/admin/theme_settings" class="django-nav-link {% if active_page == 'theme_settings' %}active{% endif %}">Appearance & Colors</a></li>
+                    <li>
+                        <a href="/admin/theme_settings" class="django-nav-link {% if active_page == 'theme_settings' %}active{% endif %}">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5"></circle><circle cx="17.5" cy="10.5" r=".5"></circle><circle cx="8.5" cy="7.5" r=".5"></circle><circle cx="6.5" cy="12.5" r=".5"></circle><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"></path></svg>
+                            <span>Appearance &amp; Colors</span>
+                        </a>
+                    </li>
                 </ul>
             </div>
         </div>

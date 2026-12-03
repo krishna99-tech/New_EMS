@@ -280,52 +280,65 @@ def perform_daily_rollup():
 # ── System Overview ────────────────────────────────────────────────────────────
 
 def get_system_overview():
-    plants = get_all_plants()
-    groups = group_service.get_all_groups()
-
     conn = get_db_connection()
     cur = get_dict_cursor(conn)
-
-    cur.execute("SELECT COUNT(*) AS cnt FROM meter_config")
-    meter_count = cur.fetchone()["cnt"]
+    cutoff = f"-{OFFLINE_THRESHOLD_SECONDS} seconds"
 
     cur.execute(
         """
-        WITH ranked AS (
-            SELECT
-                plant,
-                meter_id,
-                timestamp,
-                status,
-                ROW_NUMBER() OVER (PARTITION BY plant, meter_id ORDER BY timestamp DESC) AS rn
-            FROM meter_data
-        )
-        SELECT COUNT(*) AS cnt
-        FROM ranked
-        WHERE rn = 1
-          AND timestamp >= datetime('now', 'localtime', ?)
+        SELECT
+            (SELECT COUNT(*) FROM locations) AS location_count,
+            (SELECT COUNT(*) FROM plants) AS plant_count,
+            (SELECT COUNT(*) FROM meter_groups) AS group_count,
+            (SELECT COUNT(*) FROM meter_group_members) AS group_member_count,
+            (SELECT COUNT(*) FROM meter_config) AS meter_count,
+            (SELECT MAX(timestamp) FROM meter_data) AS last_reading
+        """
+    )
+    summary = cur.fetchone()
+
+    cur.execute(
+        """
+        SELECT
+            COUNT(*) AS device_count,
+            COALESCE(SUM(CASE WHEN last_seen IS NOT NULL AND last_seen >= datetime('now', 'localtime', ?) THEN 1 ELSE 0 END), 0) AS online_device_count
+        FROM devices
+        WHERE is_configured = 1
+        """,
+        (cutoff,),
+    )
+    dev_row = cur.fetchone()
+
+    cur.execute(
+        """
+        SELECT COUNT(DISTINCT plant || ':' || meter_id) AS cnt
+        FROM meter_data
+        WHERE timestamp >= datetime('now', 'localtime', ?)
           AND status = 'OK'
         """,
-        (f"-{OFFLINE_THRESHOLD_SECONDS} seconds",),
+        (cutoff,),
     )
     online_count = cur.fetchone()["cnt"]
+    conn.close()
 
-    cur.execute("SELECT MAX(timestamp) AS last_reading FROM meter_data")
-    last_row = cur.fetchone()
-    last_reading = last_row["last_reading"] if last_row else None
+    device_count = dev_row["device_count"] or 0
+    online_device_count = dev_row["online_device_count"] or 0
+    meter_count = summary["meter_count"] or 0
+    last_reading = summary["last_reading"]
     if isinstance(last_reading, datetime):
         last_reading = last_reading.strftime("%Y-%m-%d %H:%M:%S")
 
-    conn.close()
-
-    member_total = sum(len(g.get("members") or []) for g in groups)
-
     return {
-        "plant_count": len(plants),
-        "group_count": len(groups),
+        "location_count": summary["location_count"] or 0,
+        "plant_count": summary["plant_count"] or 0,
+        "group_count": summary["group_count"] or 0,
+        "device_count": device_count,
+        "online_device_count": online_device_count,
+        "offline_device_count": max(0, device_count - online_device_count),
         "meter_count": meter_count,
         "online_meter_count": online_count,
-        "group_member_count": member_total,
+        "offline_meter_count": max(0, meter_count - online_count),
+        "group_member_count": summary["group_member_count"] or 0,
         "last_reading": last_reading,
         "production_day_note": "Production day: 06:00 → 06:00",
     }

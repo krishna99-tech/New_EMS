@@ -14,10 +14,13 @@
 
 
 
-        <div class="django-breadcrumbs" style="padding: 10px; background: var(--dj-bg-sub); border: 1px solid var(--dj-border); font-size: 0.85rem; margin-bottom: 20px; border-radius: 4px; color: var(--dj-text-sub);">
-            <a href="/admin" style="color: var(--dj-link); text-decoration: none;">Home</a> &rsaquo; 
-            <a href="#" style="color: var(--dj-link); text-decoration: none;">System Setup</a> &rsaquo; 
-            <span id="breadcrumb-current" style="color: var(--dj-text);">Plants</span>
+        <div class="django-breadcrumbs" style="padding: 10px 14px; background: var(--dj-bg-sub); border: 1px solid var(--dj-border); font-size: 0.85rem; margin-bottom: 20px; border-radius: 8px; color: var(--dj-text-sub);">
+            <a href="/admin" style="color: var(--dj-link); text-decoration: none;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+                <span>Home</span>
+            </a> &rsaquo;
+            <a href="#" style="color: var(--dj-link); text-decoration: none;">System Setup</a> &rsaquo;
+            <span id="breadcrumb-current" class="breadcrumb-current-pill">Plants</span>
         </div>
         
         <div id="importResult" style="display:none; padding: 10px; background: #dff0d8; color: #3c763d; margin-bottom: 15px; border-radius: 4px; border: 1px solid #d6e9c6;"></div>
@@ -27,7 +30,11 @@
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; gap: 10px;">
                 <h1 style="margin: 0; font-size: 1.5rem; font-weight: normal; color: var(--dj-text);">Select location to change</h1>
                 {% if role == 'admin' %}
-                <button type="button" onclick="openCreateLocationModal()" style="background: #999; color: white; padding: 5px 15px; border: none; border-radius: 15px; text-transform: uppercase; font-size: 0.75rem; font-weight: bold; cursor: pointer;">Add location <span class="admin-badge" id="statLocations" style="background: white; color: black; border-radius: 10px; padding: 1px 6px; margin-left: 5px;">0</span></button>
+                <button type="button" onclick="openCreateLocationModal()" class="admin-add-btn">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                    <span>Add Location</span>
+                    <span class="admin-add-badge" id="statLocations">0</span>
+                </button>
                 {% else %}
                 <span class="admin-badge" id="statLocations" style="background: #999; color: white; border-radius: 10px; padding: 3px 8px; font-weight: bold; font-size: 0.8rem;">0 Locations</span>
                 {% endif %}
@@ -47,7 +54,11 @@
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; gap: 10px;">
                 <h1 style="margin: 0; font-size: 1.5rem; font-weight: normal; color: var(--dj-text);">Select plant to change</h1>
                 {% if role == 'admin' %}
-                <button type="button" onclick="openPlantModal()" style="background: #999; color: white; padding: 5px 15px; border: none; border-radius: 15px; text-transform: uppercase; font-size: 0.75rem; font-weight: bold; cursor: pointer;">Add plant <span class="admin-badge" id="statPlants" style="background: white; color: black; border-radius: 10px; padding: 1px 6px; margin-left: 5px;">0</span></button>
+                <button type="button" onclick="openPlantModal()" class="admin-add-btn">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                    <span>Add Plant</span>
+                    <span class="admin-add-badge" id="statPlants">0</span>
+                </button>
                 {% else %}
                 <span class="admin-badge" id="statPlants" style="background: #999; color: white; border-radius: 10px; padding: 3px 8px; font-weight: bold; font-size: 0.8rem;">0 Plants</span>
                 {% endif %}
@@ -72,9 +83,10 @@
                 </div>
                 <div style="display: flex; align-items: center; gap: 10px;">
                     {% if role == 'admin' %}
-                    <button type="button" onclick="openCreateGroupModal()" style="background: var(--dj-header-bg, #417690); color: #fff; padding: 8px 16px; border: none; border-radius: 6px; font-size: 0.82rem; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.12);">
-                        <span>+ Add Meter Group</span>
-                        <span class="admin-badge" id="statGroupCount" style="background: rgba(255,255,255,0.22); color: #fff; border-radius: 10px; padding: 1px 8px; font-size: 0.75rem;">0</span>
+                    <button type="button" onclick="openCreateGroupModal()" class="admin-add-btn">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                        <span>Add Meter Group</span>
+                        <span class="admin-add-badge" id="statGroupCount">0</span>
                     </button>
                     {% else %}
                     <span class="admin-badge" id="statGroupCount" style="background: var(--dj-header-bg, #417690); color: white; border-radius: 6px; padding: 5px 10px; font-weight: 600; font-size: 0.8rem;">0 Groups</span>
@@ -253,5 +265,5 @@
     // Make role available to admin_v2.js
     window.userRole = "{{ role }}";
 </script>
-<script src="{{ url_for('static', path='js/admin.js') }}?v=31"></script>
+<script src="{{ url_for('static', path='js/admin.js') }}?v=40"></script>
 {% endblock %}

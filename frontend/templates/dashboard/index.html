@@ -8,46 +8,130 @@
 {% block page_subtitle %}Live monitoring &amp; shift analysis{% endblock %}
 
 {% block app_head %}
-<link rel="stylesheet" href="{{ url_for('static', path='css/plant-dashboard.css') }}?v=38">
+<link rel="stylesheet" href="{{ url_for('static', path='css/plant-dashboard.css') }}?v=46">
 {% endblock %}
 
 {% block app_content %}
 <!-- Landing View (Shown when NO plant is selected) -->
 <div id="landingView">
     <div class="landing-centered-layout">
-        <div class="landing-header-center">
-            <h1 class="landing-headline">
-                Welcome to <span class="landing-brand">FUSO</span> Energy Monitoring System
-            </h1>
-            <p class="landing-tagline">
-                Select a manufacturing plant to begin monitoring real-time power, shift performance, and submeter energy efficiency.
-            </p>
-            <div class="landing-plant-selector-wrapper" id="landingSelectorControls" style="display: flex; gap: 14px; max-width: 620px; margin: 0 auto; flex-wrap: wrap;">
-                <div class="landing-plant-selector" id="locationFilterContainer" style="flex: 1; min-width: 220px;">
-                    <label class="landing-selector-label" for="locationFilterSelect">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
-                        Filter Location
-                    </label>
-                    <select id="locationFilterSelect" class="landing-select" aria-label="Filter Plants by Location">
-                        <option value="all">All Locations</option>
-                    </select>
+        <!-- Two-Column Wails-Style Split Hero -->
+        <div class="landing-hero-split">
+            <div class="landing-hero-left">
+                <h1 class="landing-headline">
+                    Welcome to <span class="landing-brand">FUSO</span><br>Energy Monitoring System
+                </h1>
+                <p class="landing-tagline">
+                    Monitor real-time power telemetry, shift performance, and submeter energy efficiency across every manufacturing plant from one unified command center.
+                </p>
+                <div class="landing-plant-selector-wrapper" id="landingSelectorControls">
+                    <div class="landing-plant-selector" id="locationFilterContainer">
+                        <label class="landing-selector-label" for="locationFilterSelect">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+                            Filter Location
+                        </label>
+                        <select id="locationFilterSelect" class="landing-select" aria-label="Filter Plants by Location">
+                            <option value="all">All Locations</option>
+                        </select>
+                    </div>
+                    <div class="landing-plant-selector">
+                        <label class="landing-selector-label" for="plantSelect">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                            Select Plant
+                            <span class="landing-kbd">Ctrl+K</span>
+                        </label>
+                        <select id="plantSelect" class="landing-select" aria-label="Select Manufacturing Plant">
+                            <option value="">Choose a plant...</option>
+                        </select>
+                    </div>
                 </div>
-                <div class="landing-plant-selector" style="flex: 1.4; min-width: 260px;">
-                    <label class="landing-selector-label" for="plantSelect">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                        Select Plant
-                        <span class="landing-kbd">Ctrl+K</span>
-                    </label>
-                    <select id="plantSelect" class="landing-select" aria-label="Select Manufacturing Plant">
-                        <option value="">Choose a plant...</option>
-                    </select>
+            </div>
+
+            <div class="landing-hero-right">
+                <div class="landing-watermark">
+                    <svg class="landing-logo-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 150" role="img" aria-label="FUSO - We Make Glass Interesting">
+                        <path class="logo-wordmark" d="M16 38 H92 V50 H32 V58 H82 V70 H32 V88 H16 Z"/>
+                        <path class="logo-wordmark" d="M108 38 H124 V70 C124 75 128 77 135 77 H167 C174 77 178 75 178 70 V38 H194 V72 C194 83 185 89 170 89 H132 C117 89 108 83 108 72 Z"/>
+                        <g class="logo-mark-red">
+                            <polygon points="242,18 306,18 272,46 208,46"/>
+                            <polygon points="208,50 272,50 306,78 242,78"/>
+                            <polygon points="242,82 306,82 272,110 208,110"/>
+                        </g>
+                        <path class="logo-wordmark" fill-rule="evenodd" d="M336 38 H390 C401 38 406 43 406 53 V74 C406 84 401 89 390 89 H336 C325 89 320 84 320 74 V53 C320 43 325 38 336 38 Z M340 49 C337 49 336 51 336 54 V73 C336 76 337 78 340 78 H386 C389 78 390 76 390 73 V54 C390 51 389 49 386 49 Z"/>
+                        <text class="logo-slogan" x="210" y="136" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="22" font-weight="700" letter-spacing="0.6">WE MAKE GLASS INTERESTING</text>
+                    </svg>
                 </div>
             </div>
         </div>
 
-        <!-- Logo Watermark Below Selector Cards -->
-        <div class="landing-watermark">
-            <img src="{{ url_for('static', path='images/logo.svg') }}" alt="FUSO">
+        <!-- Bottom Fleet Overview Section -->
+        <div class="landing-overview-section">
+            <h2 class="landing-overview-heading">Live Fleet Overview</h2>
+            <div class="landing-stats-bar" id="landingStatsBar" aria-label="System Overview Statistics">
+            <div class="landing-stat-card">
+                <div class="landing-stat-head">
+                    <span class="landing-stat-label">Locations</span>
+                    <span class="landing-stat-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+                    </span>
+                </div>
+                <span class="landing-stat-value" id="statLocationCount">--</span>
+                <span class="landing-stat-sub">Configured sites</span>
+            </div>
+
+            <div class="landing-stat-card">
+                <div class="landing-stat-head">
+                    <span class="landing-stat-label">Plants</span>
+                    <span class="landing-stat-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"></path><path d="M5 21V7l8-4v18"></path><path d="M19 21V11l-6-4"></path><path d="M9 9v.01"></path><path d="M9 12v.01"></path><path d="M9 15v.01"></path><path d="M9 18v.01"></path></svg>
+                    </span>
+                </div>
+                <span class="landing-stat-value" id="statPlantCount">--</span>
+                <span class="landing-stat-sub">Active facilities</span>
+            </div>
+
+            <div class="landing-stat-card">
+                <div class="landing-stat-head">
+                    <span class="landing-stat-label">Devices <span class="landing-stat-total" id="statDeviceTotal">0</span></span>
+                    <span class="landing-stat-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="8" rx="2"></rect><path d="M6 14v4"></path><path d="M18 14v4"></path><circle cx="7" cy="10" r="1"></circle></svg>
+                    </span>
+                </div>
+                <div class="landing-stat-split">
+                    <span class="stat-pill stat-pill-online"><span class="stat-dot"></span><strong id="statDevicesOnline">0</strong> Online</span>
+                    <span class="stat-pill stat-pill-offline"><span class="stat-dot"></span><strong id="statDevicesOffline">0</strong> Offline</span>
+                </div>
+                <div class="landing-health-bar"><div class="landing-health-fill" id="statDeviceBar" style="width: 0%;"></div></div>
+            </div>
+
+            <div class="landing-stat-card">
+                <div class="landing-stat-head">
+                    <span class="landing-stat-label">Meters <span class="landing-stat-total" id="statMeterTotal">0</span></span>
+                    <span class="landing-stat-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                    </span>
+                </div>
+                <div class="landing-stat-split">
+                    <span class="stat-pill stat-pill-online"><span class="stat-dot"></span><strong id="statMetersOnline">0</strong> Online</span>
+                    <span class="stat-pill stat-pill-offline"><span class="stat-dot"></span><strong id="statMetersOffline">0</strong> Offline</span>
+                </div>
+                <div class="landing-health-bar"><div class="landing-health-fill" id="statMeterBar" style="width: 0%;"></div></div>
+            </div>
+
+            <div class="landing-stat-card">
+                <div class="landing-stat-head">
+                    <span class="landing-stat-label">Last Telemetry</span>
+                    <span class="landing-stat-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+                    </span>
+                </div>
+                <div class="landing-telemetry-live">
+                    <span class="telemetry-pulse-dot" id="statTelemetryPulse"></span>
+                    <span class="landing-stat-relative" id="statLastRelative">--</span>
+                </div>
+                <span class="landing-stat-sub landing-stat-time" id="statLastReading">No data yet</span>
+            </div>
+        </div>
         </div>
     </div>
 </div>
@@ -120,5 +204,5 @@
 
 {% block app_scripts %}
 <script src="{{ url_for('static', path='js/vendor/chart.min.js') }}"></script>
-<script src="{{ url_for('static', path='js/plant-dashboard.js') }}?v=113"></script>
+<script src="{{ url_for('static', path='js/plant-dashboard.js') }}?v=116"></script>
 {% endblock %}

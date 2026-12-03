@@ -156,13 +156,17 @@ window.loadDeviceSyncLogs = async function() {
                 ? l.meter_ids.map(id => `<span style="background: var(--dj-bg-sub); border: 1px solid var(--dj-border); padding: 1px 5px; border-radius: 3px; font-size: 0.75rem; font-family: monospace;">#${id}</span>`).join(" ")
                 : `<span style="color: var(--dj-text-sub); font-size: 0.75rem;">None</span>`;
 
+            const driftBadge = l.has_clock_drift
+                ? `<span title="Hardware RTC differs from server time by ${Math.round(Math.abs(l.clock_drift_seconds || 0) / 60)}m; live reading stored with server time" style="margin-left:6px; background:rgba(245,158,11,0.16); color:#b45309; border:1px solid rgba(245,158,11,0.35); padding:1px 6px; border-radius:4px; font-size:0.7rem; font-weight:700;">⚠️ RTC Drift</span>`
+                : "";
+
             return `
                 <tr style="border-bottom: 1px solid var(--dj-border); ${isOffline ? 'background: rgba(139, 92, 246, 0.05);' : ''}">
                     <td style="padding: 8px 12px;">${badge}</td>
                     <td style="padding: 8px 12px; font-family: monospace; font-weight: bold;">${l.device_id}</td>
                     <td style="padding: 8px 12px;">${plantName}</td>
                     <td style="padding: 8px 12px; font-family: monospace; color: ${isOffline ? '#8b5cf6' : 'inherit'}; font-weight: ${isOffline ? 'bold' : 'normal'};">
-                        ${l.data_timestamp || '—'}
+                        ${l.data_timestamp || '—'}${driftBadge}
                     </td>
                     <td style="padding: 8px 12px; font-family: monospace; color: var(--dj-text-sub);">
                         ${l.sync_time || '—'}
@@ -195,6 +199,9 @@ function renderDeviceCard(d) {
         ? `<span style="background:var(--dj-success); color:white; padding:2px 6px; border-radius:3px; font-size:0.7rem; font-weight:bold; text-transform:uppercase;">Configured</span>`
         : `<span style="background:#999; color:white; padding:2px 6px; border-radius:3px; font-size:0.7rem; font-weight:bold; text-transform:uppercase;">Unconfigured</span>`;
 
+    const labelInfo = d.is_configured && d.label
+        ? `<tr><td style="padding:4px 0; color:var(--dj-text-sub);">Label</td><td style="padding:4px 0; text-align:right; font-weight:600;">${d.label}</td></tr>`
+        : "";
     const plantInfo = d.is_configured && d.plant
         ? `<tr><td style="padding:4px 0; color:var(--dj-text-sub);">Plant</td><td style="padding:4px 0; text-align:right; font-weight:bold;">${d.plant || "—"}</td></tr>`
         : "";
@@ -203,12 +210,15 @@ function renderDeviceCard(d) {
     const actionBtn = window.userRole === 'admin' ? (d.is_configured
         ? `<button type="button" class="action-btn edit-btn" style="padding:4px 12px; font-size:0.75rem;" onclick="openRegisterDeviceModal('${d.device_id}', '${d.ip_addr}', ${d.meter_count}, true)">Edit</button>
            <button type="button" class="action-btn delete-btn" style="padding:4px 12px; font-size:0.75rem;" onclick="unregisterDevice('${d.device_id}')">Unlink</button>`
-        : `<button type="button" class="submit-btn" style="padding:5px 12px; font-size:0.75rem;" onclick="openRegisterDeviceModal('${d.device_id}', '${d.ip_addr}', ${d.meter_count}, false)">Configure</button>`) : "";
+        : `<button type="button" class="submit-btn" style="padding:5px 12px; font-size:0.75rem;" onclick="openRegisterDeviceModal('${d.device_id}', '${d.ip_addr}', ${d.meter_count}, false)">Configure</button>
+           <button type="button" class="action-btn delete-btn" style="padding:4px 12px; font-size:0.75rem;" onclick="dismissUnconfiguredDevice('${d.device_id}')">Dismiss</button>`) : "";
+
+    const headerTitle = d.is_configured && d.label ? `${d.device_id} <span style="font-weight:500; opacity:0.9;">— ${d.label}</span>` : d.device_id;
 
     return `
     <div style="border: 1px solid var(--dj-border); border-radius: 4px; background: var(--dj-bg); color: var(--dj-text); overflow: hidden; display: flex; flex-direction: column;">
         <div style="background: var(--dj-header-bg-sub); color: var(--dj-header-text); padding: 8px 12px; font-size: 13px; font-weight: bold; display: flex; justify-content: space-between; align-items: center;">
-            <span>${d.device_id}</span>
+            <span>${headerTitle}</span>
             ${configuredBadge}
         </div>
         <div style="padding: 12px; flex: 1; display: flex; flex-direction: column; gap: 8px;">
@@ -219,12 +229,13 @@ function renderDeviceCard(d) {
                 </tr>
                 <tr>
                     <td style="padding:4px 0; color:var(--dj-text-sub);">IP Address</td>
-                    <td style="padding:4px 0; text-align:right; font-family:monospace;">${d.ip_addr || "—"}</td>
+                    <td style="padding:4px 0; text-align:right; font-family:monospace;">${d.ip_addr ? `<a href="http://${d.ip_addr}/" target="_blank" rel="noopener noreferrer" title="Open Gateway Config Portal" style="color:var(--dj-link); font-weight:600; text-decoration:none;">${d.ip_addr} ↗</a>` : "—"}</td>
                 </tr>
                 <tr>
                     <td style="padding:4px 0; color:var(--dj-text-sub);">Last Seen</td>
                     <td style="padding:4px 0; text-align:right;">${formatSecondsAgo(d.seconds_ago)}</td>
                 </tr>
+                ${labelInfo}
                 ${plantInfo}
                 ${locBadge}
             </table>
@@ -239,6 +250,23 @@ function renderDeviceCard(d) {
         </div>
     </div>`;
 }
+
+window.dismissUnconfiguredDevice = async function(deviceId) {
+    if (!confirm(`Remove unconfigured device "${deviceId}" and its sync logs?`)) return;
+    try {
+        const res = await fetch(`/api/devices/${encodeURIComponent(deviceId)}`, { method: "DELETE" });
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            alert(err.detail || "Failed to remove device");
+            return;
+        }
+        showToast(`Device "${deviceId}" removed`);
+        if (window.loadAllDevices) await loadAllDevices();
+        if (window.loadDeviceSyncLogs) await loadDeviceSyncLogs();
+    } catch (e) {
+        alert("Network error removing device: " + e.message);
+    }
+};
 
 function updateAdminStats(plants, devices, heartbeats) {
     const elPlants = document.getElementById("statPlants");
@@ -612,12 +640,37 @@ function renderPlants(plants, devices) {
                     <div class="psc-panel-btns">
                         <div class="action-dropdown">
                             <button class="action-dropdown-btn">Actions ▾</button>
-                            <div class="action-dropdown-content">
-                                <a href="/?plant=${encodeURIComponent(plant)}">Dashboard →</a>
+                            <div class="action-dropdown-content action-card-menu">
+                                <div class="action-card-title">Plant Actions</div>
+                                <a class="action-card-item" href="/?plant=${encodeURIComponent(plant)}" target="_blank" rel="noopener noreferrer">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+                                    <span class="action-card-item-text">
+                                        <strong>Open Dashboard</strong>
+                                        <small>Live &amp; shift telemetry</small>
+                                    </span>
+                                </a>
                                 ${window.userRole === 'admin' ? `
-                                <button onclick="window.openDeviceModal('${plant}')">+ Add Meter</button>
-                                <button onclick="openUpdateLocationModal('plant', '${plant}', ${plantDetail.location_id || 'null'})">Edit Location</button>
-                                <button class="delete-action" onclick="deletePlant('${plant}')">Delete Plant</button>
+                                <button class="action-card-item" onclick="window.openDeviceModal('${plant}')">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                                    <span class="action-card-item-text">
+                                        <strong>Add Meter</strong>
+                                        <small>Configure a new meter</small>
+                                    </span>
+                                </button>
+                                <button class="action-card-item" onclick="openUpdateLocationModal('plant', '${plant}', ${plantDetail.location_id || 'null'})">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+                                    <span class="action-card-item-text">
+                                        <strong>Edit Location</strong>
+                                        <small>Assign or change site</small>
+                                    </span>
+                                </button>
+                                <button class="action-card-item danger" onclick="deletePlant('${plant}')">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>
+                                    <span class="action-card-item-text">
+                                        <strong>Delete Plant</strong>
+                                        <small>Remove plant &amp; meters</small>
+                                    </span>
+                                </button>
                                 ` : ''}
                             </div>
                         </div>
@@ -1127,33 +1180,39 @@ function renderLocationsGrid(locations) {
 
         const safeId = "loc_" + loc.id;
 
-        // ── Plants sub-section ──────────────────────────────────────────────────
-        const plantRowsHtml = plantsInLoc.length === 0
-            ? `<tr><td colspan="3" class="psc-empty-row" style="padding:10px 14px; color:var(--dj-text-sub); font-size:0.85rem;">No plants assigned to this location.</td></tr>`
+        // ── Plants grid cards ──────────────────────────────────────────────────
+        const plantCardsHtml = plantsInLoc.length === 0
+            ? `<div class="loc-empty-state">No plants assigned to this location.</div>`
             : plantsInLoc.map(p => {
                 const devs = globalDevices.filter(d => d.plant === p.name);
                 return `
-                    <tr class="admin-table-row">
-                        <td><span style="font-size:1rem; margin-right:6px;">🏭</span><span style="font-weight:600;">${p.name}</span></td>
-                        <td>${devs.length} meter(s)</td>
-                        <td style="text-align:right;">
-                            <a href="/?plant=${encodeURIComponent(p.name)}" class="action-btn" style="text-decoration:none; font-size:0.75rem;">Dashboard →</a>
-                        </td>
-                    </tr>
+                    <div class="loc-mini-card">
+                        <div class="loc-mini-card-top">
+                            <span>🏭</span>
+                            <span>${p.name}</span>
+                        </div>
+                        <div class="loc-mini-card-footer">
+                            <span class="loc-mini-card-meta">${devs.length} meter(s)</span>
+                            <a href="/?plant=${encodeURIComponent(p.name)}" target="_blank" rel="noopener noreferrer" class="loc-mini-card-link">Dashboard →</a>
+                        </div>
+                    </div>
                 `;
               }).join("");
 
-        // ── Groups sub-section ──────────────────────────────────────────────────
-        const groupRowsHtml = groupsInLoc.length === 0
-            ? `<tr><td colspan="3" class="psc-empty-row" style="padding:10px 14px; color:var(--dj-text-sub); font-size:0.85rem;">No meter groups assigned to this location.</td></tr>`
+        // ── Groups grid cards ──────────────────────────────────────────────────
+        const groupCardsHtml = groupsInLoc.length === 0
+            ? `<div class="loc-empty-state">No meter groups assigned to this location.</div>`
             : groupsInLoc.map(g => `
-                    <tr class="admin-table-row">
-                        <td><span style="font-size:1rem; margin-right:6px;">📂</span><span style="font-weight:600;">${g.name}</span></td>
-                        <td>${g.members.length} meter(s)</td>
-                        <td style="text-align:right;">
-                            <a href="/group_dashboards?group=${g.id}" class="action-btn" style="text-decoration:none; font-size:0.75rem;">Dashboard →</a>
-                        </td>
-                    </tr>
+                    <div class="loc-mini-card">
+                        <div class="loc-mini-card-top">
+                            <span>📂</span>
+                            <span>${g.name}</span>
+                        </div>
+                        <div class="loc-mini-card-footer">
+                            <span class="loc-mini-card-meta">${g.members.length} meter(s)</span>
+                            <a href="/group_dashboards?group=${g.id}" target="_blank" rel="noopener noreferrer" class="loc-mini-card-link">Dashboard →</a>
+                        </div>
+                    </div>
                 `).join("");
         
         const card = document.createElement("div");
@@ -1190,8 +1249,22 @@ function renderLocationsGrid(locations) {
                         ${window.userRole === 'admin' ? `
                         <div class="action-dropdown">
                             <button class="action-dropdown-btn">Actions ▾</button>
-                            <div class="action-dropdown-content">
-                                <button class="delete-action" onclick="deleteLocation(${loc.id}, ${JSON.stringify(loc.name).replace(/"/g, '&quot;')})">Delete Location</button>
+                            <div class="action-dropdown-content action-card-menu">
+                                <div class="action-card-title">Location Actions</div>
+                                <button class="action-card-item" onclick="openRenameLocationModal(${loc.id}, ${JSON.stringify(loc.name).replace(/"/g, '&quot;')})">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+                                    <span class="action-card-item-text">
+                                        <strong>Edit Location Name</strong>
+                                        <small>Rename this site</small>
+                                    </span>
+                                </button>
+                                <button class="action-card-item danger" onclick="deleteLocation(${loc.id}, ${JSON.stringify(loc.name).replace(/"/g, '&quot;')})">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>
+                                    <span class="action-card-item-text">
+                                        <strong>Delete Location</strong>
+                                        <small>Remove site &amp; unassign</small>
+                                    </span>
+                                </button>
                             </div>
                         </div>
                         ` : ''}
@@ -1200,44 +1273,34 @@ function renderLocationsGrid(locations) {
                         </button>
                     </div>
                 </div>
-                <div class="psc-panel-body" style="padding:0; display:grid; grid-template-columns:1fr 1fr; min-height:0;">
+                <div class="psc-panel-body loc-split-grid">
 
-                    <!-- ── Plants Column ── -->
-                    <div style="border-right: 1px solid var(--dj-border, #e2e8f0);">
-                        <div style="display:flex; align-items:center; gap:8px; padding:10px 18px; background:var(--dj-bg-sub, #f8f9fa); border-bottom:1px solid var(--dj-border, #e2e8f0);">
-                            <span style="font-size:1rem;">🏭</span>
-                            <span style="font-weight:700; font-size:0.82rem; text-transform:uppercase; letter-spacing:0.05em; color:var(--dj-text-sub);">Plants</span>
-                            <span style="background:rgba(65,118,144,0.15); color:var(--dj-header-bg); border:1px solid rgba(65,118,144,0.25); border-radius:10px; padding:1px 8px; font-size:0.72rem; font-weight:700;">${pCount}</span>
+                    <!-- ── Separate Plants Grid ── -->
+                    <div class="loc-subcard">
+                        <div class="loc-subcard-header">
+                            <span class="loc-subcard-title">
+                                <span>🏭</span>
+                                <span>Plants</span>
+                                <span class="loc-subcard-count" style="background:rgba(65,118,144,0.15); color:var(--dj-header-bg); border:1px solid rgba(65,118,144,0.25);">${pCount}</span>
+                            </span>
                         </div>
-                        <table class="psc-table">
-                            <thead>
-                                <tr class="admin-table-header">
-                                    <th>Plant Name</th>
-                                    <th>Meters</th>
-                                    <th style="text-align:right;">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>${plantRowsHtml}</tbody>
-                        </table>
+                        <div class="loc-card-grid">
+                            ${plantCardsHtml}
+                        </div>
                     </div>
 
-                    <!-- ── Meter Groups Column ── -->
-                    <div>
-                        <div style="display:flex; align-items:center; gap:8px; padding:10px 18px; background:var(--dj-bg-sub, #f8f9fa); border-bottom:1px solid var(--dj-border, #e2e8f0);">
-                            <span style="font-size:1rem;">📂</span>
-                            <span style="font-weight:700; font-size:0.82rem; text-transform:uppercase; letter-spacing:0.05em; color:var(--dj-text-sub);">Meter Groups</span>
-                            <span style="background:rgba(16,185,129,0.15); color:#10b981; border:1px solid rgba(16,185,129,0.25); border-radius:10px; padding:1px 8px; font-size:0.72rem; font-weight:700;">${gCount}</span>
+                    <!-- ── Separate Meter Groups Grid ── -->
+                    <div class="loc-subcard">
+                        <div class="loc-subcard-header">
+                            <span class="loc-subcard-title">
+                                <span>📂</span>
+                                <span>Meter Groups</span>
+                                <span class="loc-subcard-count" style="background:rgba(16,185,129,0.15); color:#10b981; border:1px solid rgba(16,185,129,0.25);">${gCount}</span>
+                            </span>
                         </div>
-                        <table class="psc-table">
-                            <thead>
-                                <tr class="admin-table-header">
-                                    <th>Group Name</th>
-                                    <th>Meters</th>
-                                    <th style="text-align:right;">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>${groupRowsHtml}</tbody>
-                        </table>
+                        <div class="loc-card-grid">
+                            ${groupCardsHtml}
+                        </div>
                     </div>
 
                 </div>
@@ -1246,6 +1309,109 @@ function renderLocationsGrid(locations) {
         grid.appendChild(card);
     });
 }
+
+window.closeRenameLocationModal = function() {
+    document.getElementById("dynamicRenameLocationModal")?.remove();
+};
+
+window.openRenameLocationModal = function(locationId, currentName) {
+    document.getElementById("dynamicRenameLocationModal")?.remove();
+
+    const overlay = document.createElement("div");
+    overlay.id = "dynamicRenameLocationModal";
+    overlay.style.cssText = `
+        position: fixed; inset: 0;
+        background: rgba(0,0,0,0.5);
+        backdrop-filter: blur(3px);
+        z-index: 9999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        animation: fadeIn 0.15s ease;
+    `;
+    overlay.innerHTML = `
+        <div style="
+            background: var(--dj-bg, #fff);
+            border: 1px solid var(--dj-border, #e2e8f0);
+            border-radius: 6px;
+            width: 100%;
+            max-width: 420px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+            animation: slideDown 0.2s ease;
+        ">
+            <div style="background: var(--dj-header-bg, #417690); color: #fff; padding: 14px 20px; display: flex; align-items: center; justify-content: space-between;">
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <span style="font-size:1.1rem;">📍</span>
+                    <h3 style="margin:0; font-size:1rem; font-weight:600;">Edit Location</h3>
+                </div>
+                <button type="button" onclick="closeRenameLocationModal()" style="background:transparent; border:none; color:#fff; font-size:1.4rem; cursor:pointer; line-height:1; opacity:0.8;">&times;</button>
+            </div>
+            <div style="padding: 24px;">
+                <form id="dynRenameLocForm">
+                    <div style="margin-bottom: 18px;">
+                        <label for="dynRenameLocName" style="display:block; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:var(--dj-text-sub); margin-bottom:6px;">Location Name</label>
+                        <input type="text" id="dynRenameLocName" required placeholder="Enter location name..."
+                            style="width:100%; padding:9px 12px; border:1px solid var(--dj-border, #cbd5e1); border-radius:4px; background:var(--dj-bg,#fff); color:var(--dj-text,#1e293b); font-size:0.92rem; box-sizing:border-box; outline:none;">
+                    </div>
+                    <p id="dynRenameLocError" style="display:none; color:var(--dj-danger,#dc2626); font-size:0.83rem; margin-bottom:12px;"></p>
+                    <div style="display:flex; justify-content:flex-end; gap:10px;">
+                        <button type="button" class="action-btn" onclick="closeRenameLocationModal()">Cancel</button>
+                        <button type="submit" class="submit-btn">Save Changes</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    `;
+
+    overlay.addEventListener("click", (e) => {
+        if (e.target === overlay) closeRenameLocationModal();
+    });
+
+    document.body.appendChild(overlay);
+    const inputEl = document.getElementById("dynRenameLocName");
+    if (inputEl) {
+        inputEl.value = currentName || "";
+        inputEl.focus();
+        inputEl.select();
+    }
+
+    document.getElementById("dynRenameLocForm")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const trimmed = (inputEl?.value || "").trim();
+        const err = document.getElementById("dynRenameLocError");
+        if (!trimmed) {
+            err.textContent = "Location name is required.";
+            err.style.display = "block";
+            return;
+        }
+        if (trimmed === currentName) {
+            closeRenameLocationModal();
+            return;
+        }
+        err.style.display = "none";
+
+        try {
+            const res = await fetch(`/api/locations/${locationId}`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ name: trimmed })
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                err.textContent = data.detail || "Failed to rename location.";
+                err.style.display = "block";
+                return;
+            }
+            closeRenameLocationModal();
+            await loadLocations();
+            if (typeof loadPlants === "function") await loadPlants();
+        } catch (ex) {
+            err.textContent = "Network error: " + ex.message;
+            err.style.display = "block";
+        }
+    });
+};
 
 window.expandLocationCard = function(safeId) {
     document.querySelectorAll("#locationsGridView .psc-card.expanded").forEach(c => {
@@ -1708,12 +1874,37 @@ function renderMeterGroups() {
                     <div class="psc-panel-btns">
                         <div class="action-dropdown">
                             <button class="action-dropdown-btn">Actions ▾</button>
-                            <div class="action-dropdown-content">
-                                <a href="/group_dashboards?group=${g.id}">View Dashboard →</a>
+                            <div class="action-dropdown-content action-card-menu">
+                                <div class="action-card-title">Group Actions</div>
+                                <a class="action-card-item" href="/group_dashboards?group=${g.id}" target="_blank" rel="noopener noreferrer">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+                                    <span class="action-card-item-text">
+                                        <strong>View Dashboard</strong>
+                                        <small>Group energy analytics</small>
+                                    </span>
+                                </a>
                                 ${window.userRole === 'admin' ? `
-                                <button onclick="openAddGroupMemberModal(${g.id}, ${JSON.stringify(g.name).replace(/"/g, '&quot;')})">+ Add Meter</button>
-                                <button onclick="openUpdateLocationModal('group', ${g.id}, ${g.location_id || 'null'})">Edit Location</button>
-                                <button class="delete-action" onclick="deleteGroup(${g.id}, ${JSON.stringify(g.name).replace(/"/g, '&quot;')})">Delete Group</button>
+                                <button class="action-card-item" onclick="openAddGroupMemberModal(${g.id}, ${JSON.stringify(g.name).replace(/"/g, '&quot;')})">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                                    <span class="action-card-item-text">
+                                        <strong>Add Meter</strong>
+                                        <small>Assign meter to group</small>
+                                    </span>
+                                </button>
+                                <button class="action-card-item" onclick="openUpdateLocationModal('group', ${g.id}, ${g.location_id || 'null'})">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+                                    <span class="action-card-item-text">
+                                        <strong>Edit Location</strong>
+                                        <small>Assign or change site</small>
+                                    </span>
+                                </button>
+                                <button class="action-card-item danger" onclick="deleteGroup(${g.id}, ${JSON.stringify(g.name).replace(/"/g, '&quot;')})">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>
+                                    <span class="action-card-item-text">
+                                        <strong>Delete Group</strong>
+                                        <small>Remove custom group</small>
+                                    </span>
+                                </button>
                                 ` : ''}
                             </div>
                         </div>
@@ -1852,13 +2043,36 @@ window.openAddGroupMemberModal = function(groupId, groupName) {
     if (!modal) return;
     document.getElementById("addMemberGroupId").value = groupId;
     const badge = document.getElementById("addMemberGroupBadge");
-    if (badge) badge.textContent = groupName ? `Group: ${groupName}` : "";
+    if (badge) {
+        badge.textContent = groupName ? `Group: ${groupName}` : "";
+        badge.style.color = "rgba(255, 255, 255, 0.9)";
+    }
 
     const plantSelect = document.getElementById("addMemberPlant");
     plantSelect.innerHTML = '<option value="" disabled selected>Select a Plant...</option>';
-    (globalPlants || []).forEach(p => {
-        plantSelect.innerHTML += `<option value="${p}">${p}</option>`;
-    });
+    if (Array.isArray(globalPlantsDetailed) && globalPlantsDetailed.length > 0) {
+        const byLoc = {};
+        globalPlantsDetailed.forEach(p => {
+            const loc = p.location_name || "Unassigned";
+            if (!byLoc[loc]) byLoc[loc] = [];
+            byLoc[loc].push(p);
+        });
+        Object.keys(byLoc).sort().forEach(loc => {
+            const og = document.createElement("optgroup");
+            og.label = `📍 ${loc}`;
+            byLoc[loc].forEach(p => {
+                const opt = document.createElement("option");
+                opt.value = p.name;
+                opt.textContent = `${p.name} — ${loc}`;
+                og.appendChild(opt);
+            });
+            plantSelect.appendChild(og);
+        });
+    } else {
+        (globalPlants || []).forEach(p => {
+            plantSelect.innerHTML += `<option value="${p}">${p}</option>`;
+        });
+    }
 
     const meterSelect = document.getElementById("addMemberMeter");
     meterSelect.innerHTML = '<option value="" disabled selected>Select Plant first...</option>';

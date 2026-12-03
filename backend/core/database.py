@@ -236,7 +236,7 @@ def _init_db_impl():
         CREATE TABLE IF NOT EXISTS device_sync_logs (
             id             INTEGER PRIMARY KEY AUTOINCREMENT,
             device_id      TEXT NOT NULL,
-            sync_time      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            sync_time      TIMESTAMP DEFAULT (datetime('now', 'localtime')),
             data_timestamp TIMESTAMP,
             meter_count    INTEGER DEFAULT 0,
             meter_ids      TEXT,
