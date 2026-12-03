@@ -6,8 +6,14 @@ import os
 import sys
 from pathlib import Path
 
-BACKEND_DIR = Path(__file__).resolve().parent.parent
-BASE_DIR = BACKEND_DIR.parent
+if getattr(sys, "frozen", False):
+    BACKEND_DIR = Path(getattr(sys, "_MEIPASS", Path(sys.executable).resolve().parent))
+    BASE_DIR = Path(sys.executable).resolve().parent
+    FRONTEND_DIR = BACKEND_DIR / "frontend"
+else:
+    BACKEND_DIR = Path(__file__).resolve().parent.parent
+    BASE_DIR = BACKEND_DIR.parent
+    FRONTEND_DIR = BASE_DIR / "frontend"
 
 
 def _load_env_file():
@@ -77,7 +83,7 @@ APPEND_SLASH = False
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [BASE_DIR / "frontend" / "templates"],
+        "DIRS": [FRONTEND_DIR / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -119,7 +125,7 @@ USE_I18N = True
 USE_TZ = False
 
 STATIC_URL = "/static/"
-STATICFILES_DIRS = [BASE_DIR / "frontend" / "static"]
+STATICFILES_DIRS = [FRONTEND_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

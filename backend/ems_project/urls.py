@@ -95,5 +95,5 @@ urlpatterns = [
     path("export_group_csv", report_views.export_group_csv),
 
     # Static files fallback for ASGI/Uvicorn
-    re_path(r"^static/(?P<path>.*)$", serve, {"document_root": settings.BASE_DIR / "frontend" / "static"}),
+    re_path(r"^static/(?P<path>.*)$", serve, {"document_root": settings.FRONTEND_DIR / "static"}),
 ]

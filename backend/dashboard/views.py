@@ -83,5 +83,5 @@ def admin_users(request):
 
 @require_http_methods(["GET"])
 def favicon(request):
-    logo_path = settings.BASE_DIR / "frontend" / "static" / "images" / "logo.svg"
+    logo_path = settings.FRONTEND_DIR / "static" / "images" / "logo.svg"
     return FileResponse(open(logo_path, "rb"), content_type="image/svg+xml")
