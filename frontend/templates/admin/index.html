@@ -1,12 +1,11 @@
 {% extends "layouts/admin.html" %}
-{% from "partials/icons.html" import icon_search, icon_chevron_down %}
-{% set active_page = 'devices' %}
+{% load static ems_icons %}
 
 {% block page_title %}System Setup{% endblock %}
 
 {% block admin_head %}
 <!-- SortableJS for Drag and Drop -->
-<script src="{{ url_for('static', path='js/vendor/Sortable.min.js') }}"></script>
+<script src="{% static 'js/vendor/Sortable.min.js' %}"></script>
 
 {% endblock %}
 
@@ -281,5 +280,5 @@
     // Make role available to admin_v2.js
     window.userRole = "{{ role }}";
 </script>
-<script src="{{ url_for('static', path='js/admin.js') }}?v=44"></script>
+<script src="{% static 'js/admin.js' %}?v=44"></script>
 {% endblock %}

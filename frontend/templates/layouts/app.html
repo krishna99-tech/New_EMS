@@ -1,5 +1,5 @@
 {% extends "layouts/base.html" %}
-{% from "partials/icons.html" import icon_clock %}
+{% load static ems_icons %}
 
 {% block head_extra %}
 <style>
@@ -154,7 +154,7 @@
         <header class="navbar native-topbar">
             <div class="native-topbar-left">
                 <a href="/" class="native-brand-link" title="Home">
-                    <img src="{{ url_for('static', path='images/logo.svg') }}" alt="FUSO" style="height: 40px;">
+                    <img src="{% static 'images/logo.svg' %}" alt="FUSO" style="height: 40px;">
                 </a>
                 <span class="native-brand-divider"></span>
                 <div class="native-titles">
@@ -170,7 +170,7 @@
                     <span class="status-icon"></span> <span id="liveStatusLabel">Offline</span>
                 </div>
                 <div class="native-shift-pill" title="Current Shift">
-                    {{ icon_clock() }}
+                    {% icon_clock %}
                     <h3 id="currentTime"></h3>
                 </div>
                 <button id="authBtn" class="native-login-btn" type="button" title="Admin Login" aria-label="Login/Logout">

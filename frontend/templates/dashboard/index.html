@@ -1,14 +1,12 @@
 {% extends "layouts/app.html" %}
-{% from "partials/icons.html" import icon_home %}
-{% from "partials/filter_bar.html" import render_filter_bar %}
+{% load static ems_icons %}
 
-{% set active_nav = 'dashboard' %}
 {% block title %}Energy Monitoring System | EMS{% endblock %}
 {% block page_title %}Energy Monitoring System{% endblock %}
 {% block page_subtitle %}Live monitoring &amp; shift analysis{% endblock %}
 
 {% block app_head %}
-<link rel="stylesheet" href="{{ url_for('static', path='css/plant-dashboard.css') }}?v=59">
+<link rel="stylesheet" href="{% static 'css/plant-dashboard.css' %}?v=59">
 {% endblock %}
 
 {% block app_content %}
@@ -146,16 +144,10 @@
 </div>
 
 <!-- Dashboard View (Shown when a plant IS selected) -->
-<div id="dashboardView" data-initial-plant="{{ initial_plant or '' }}" style="display: none;" class="dashboard-centered-layout">
+<div id="dashboardView" data-initial-plant="{{ initial_plant|default:'' }}" style="display: none;" class="dashboard-centered-layout">
 
     <!-- Historical Filters Panel (Moved inside dashboard view) -->
-    {{ render_filter_bar(
-        panel_id="historyFilterPanel", 
-        panel_class="filter-panel", 
-        has_title=true, 
-        submit_text="Apply Filters", 
-        extra_buttons='<button id="exportCsvBtn" class="submit-btn export-btn" type="button">Export CSV</button>'
-    ) }}
+    {% include "partials/filter_bar.html" with panel_id="historyFilterPanel" panel_class="filter-panel" has_title=True submit_text="Apply Filters" extra_btn_id="exportCsvBtn" extra_btn_text="Export CSV" %}
 
     <div class="dashboard-toolbar" id="mainViewToggles">
         <div class="dashboard-tabs">
@@ -212,6 +204,6 @@
 {% endblock %}
 
 {% block app_scripts %}
-<script src="{{ url_for('static', path='js/vendor/chart.min.js') }}"></script>
-<script src="{{ url_for('static', path='js/plant-dashboard.js') }}?v=120"></script>
+<script src="{% static 'js/vendor/chart.min.js' %}"></script>
+<script src="{% static 'js/plant-dashboard.js' %}?v=120"></script>
 {% endblock %}

@@ -1,13 +1,12 @@
 {% extends "layouts/app.html" %}
-{% from "partials/filter_bar.html" import render_filter_bar %}
-{% set active_nav = 'group_dashboards' %}
+{% load static %}
 
 {% block title %}Meter Group Dashboard | EMS{% endblock %}
 {% block page_title %}Meter Group Dashboard{% endblock %}
 {% block page_subtitle %}Live monitoring &amp; historical analysis{% endblock %}
 
 {% block app_head %}
-<link rel="stylesheet" href="{{ url_for('static', path='css/plant-dashboard.css') }}?v=59">
+<link rel="stylesheet" href="{% static 'css/plant-dashboard.css' %}?v=59">
 <style>
 /* ── Group Dashboard Styles ─────────────────────────── */
 .ems-content:has(> .group-dashboard-wrapper) {
@@ -442,7 +441,7 @@
         </div>
     </div>
 
-    <input type="hidden" id="groupIdInput" value="{{ initial_group_id or '' }}">
+    <input type="hidden" id="groupIdInput" value="{{ initial_group_id|default:'' }}">
 
     <!-- ── Group Index Quick-Switch Bar ── -->
     <div id="groupIndexBar" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:18px;"></div>
@@ -454,12 +453,7 @@
     </div>
 
     <!-- Filter Bar for Historical Analysis -->
-    {{ render_filter_bar(
-        panel_id="groupHistoryFilterPanel",
-        panel_class="filter-panel",
-        submit_text="Apply Filters",
-        extra_buttons='<button id="exportGroupExcelBtn" class="submit-btn export-btn" type="button">Export Excel</button>'
-    ) }}
+    {% include "partials/filter_bar.html" with panel_id="groupHistoryFilterPanel" panel_class="filter-panel" submit_text="Apply Filters" extra_btn_id="exportGroupExcelBtn" extra_btn_text="Export Excel" %}
 
     <!-- ── Live View ── -->
     <div id="liveViewContainer" class="plant-live-panel">
@@ -487,5 +481,5 @@
 {% block app_scripts %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
-<script src="{{ url_for('static', path='js/group-dashboard.js') }}?v=8"></script>
+<script src="{% static 'js/group-dashboard.js' %}?v=8"></script>
 {% endblock %}

@@ -1,6 +1,4 @@
-{% macro render_filter_bar(panel_id="historyFilterPanel", panel_class="filter-panel", has_title=false,
-submit_text="Apply Filters", extra_buttons="") %}
-<div id="{{ panel_id }}" class="{{ panel_class }}" style="display: none;">
+<div id="{{ panel_id|default:'historyFilterPanel' }}" class="{{ panel_class|default:'filter-panel' }}" style="display: none;">
     {% if has_title %}
     <p class="filter-panel-title">Historical filters</p>
     {% endif %}
@@ -37,11 +35,12 @@ submit_text="Apply Filters", extra_buttons="") %}
             <label>To</label>
             <input id="toDateTime" type="datetime-local" />
         </div>
-        <button id="submitFiltersBtn" class="submit-btn" type="button">{{ submit_text }}</button>
-        {{ extra_buttons | safe }}
+        <button id="submitFiltersBtn" class="submit-btn" type="button">{{ submit_text|default:'Apply Filters' }}</button>
+        {% if extra_btn_id %}
+        <button id="{{ extra_btn_id }}" class="submit-btn export-btn" type="button">{{ extra_btn_text }}</button>
+        {% endif %}
     </div>
     {% if has_title %}
     <p id="shiftDisabledNote" class="inline-note" style="display:none;"></p>
     {% endif %}
 </div>
-{% endmacro %}

@@ -1,13 +1,14 @@
 {% extends "layouts/base.html" %}
+{% load static %}
 
 {% block title %}Admin | EMS Dashboard{% endblock %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="{{ url_for('static', path='css/admin.css') }}?v=28">
+<link rel="stylesheet" href="{% static 'css/admin.css' %}?v=28">
 <script>
     (function() {
         // Apply Admin Dark/Light Theme early
-        let savedTheme = "{{ user_settings.theme if user_settings else '' }}";
+        let savedTheme = "{{ user_settings.theme|default:'' }}";
         if (!savedTheme) {
             savedTheme = localStorage.getItem("ems-admin-theme");
         }
@@ -21,14 +22,14 @@
         }
 
         // Apply Admin Color Theme early
-        let colorName = "{{ user_settings.color_preset if user_settings else '' }}";
+        let colorName = "{{ user_settings.color_preset|default:'' }}";
         if (!colorName) {
             colorName = localStorage.getItem("ems_admin_color_theme") || "blue";
         }
 
         if (colorName === "custom") {
-            const primary = "{{ user_settings.custom_primary if user_settings else '' }}" || localStorage.getItem("ems_custom_primary") || "#4f46e5";
-            const sub = "{{ user_settings.custom_sub if user_settings else '' }}" || localStorage.getItem("ems_custom_sub") || "#6366f1";
+            const primary = "{{ user_settings.custom_primary|default:'' }}" || localStorage.getItem("ems_custom_primary") || "#4f46e5";
+            const sub = "{{ user_settings.custom_sub|default:'' }}" || localStorage.getItem("ems_custom_sub") || "#6366f1";
             document.documentElement.style.setProperty("--dj-header-bg", primary);
             document.documentElement.style.setProperty("--dj-header-bg-sub", sub);
             document.documentElement.style.setProperty("--dj-link", primary);
@@ -59,7 +60,7 @@
     <div class="django-top-header" style="background: var(--dj-header-bg); color: var(--dj-header-text); display: flex; justify-content: space-between; align-items: center; padding: 10px 20px; flex-wrap: wrap; gap: 10px;">
         <div style="display: flex; align-items: center; gap: 12px;">
             <button id="sidebarToggleBtn" aria-label="Toggle Sidebar" onclick="toggleSidebar()" style="display: inline-flex; background: transparent; border: none; color: var(--dj-header-text); font-size: 1.4rem; cursor: pointer; padding: 0 4px; line-height: 1; align-items: center;" title="Toggle Sidebar (Expand/Collapse)">☰</button>
-            <img src="{{ url_for('static', path='images/logo.svg') }}" alt="FUSO Logo" class="admin-header-logo" style="height: 42px; background: rgba(255,255,255,0.92); padding: 3px 8px; border-radius: 6px;">
+            <img src="{% static 'images/logo.svg' %}" alt="FUSO Logo" class="admin-header-logo" style="height: 42px; background: rgba(255,255,255,0.92); padding: 3px 8px; border-radius: 6px;">
             <h1 class="django-header-title" style="margin: 0; font-size: 1.15rem; font-weight: normal; color: var(--dj-header-text);">EMS administration</h1>
         </div>
         <div class="django-user-nav" style="display: flex; align-items: center; gap: 10px;">
@@ -248,7 +249,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', path='js/admin-shell.js') }}?v=3"></script>
+<script src="{% static 'js/admin-shell.js' %}?v=3"></script>
 <script>
 function openChangePasswordModal() {
     document.getElementById("userMenuDropdown")?.classList.remove("open");
